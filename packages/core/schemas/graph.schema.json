@@ -143,6 +143,14 @@
               "endingType": { "enum": ["game_over", "ending"] },
               "endingCode": { "type": "string", "minLength": 1 },
               "sceneRef": { "type": "string", "minLength": 1 },
+              "onRetryFromGameOver": {
+                "type": "object",
+                "required": ["sceneRef"],
+                "properties": {
+                  "sceneRef": { "type": "string", "minLength": 1 },
+                  "playMode": { "enum": ["once", "always"], "default": "once" }
+                }
+              },
               "effects": { "type": "array", "items": { "$ref": "#/$defs/parameterEffect" } },
               "position": { "$ref": "#/$defs/position" }
             }

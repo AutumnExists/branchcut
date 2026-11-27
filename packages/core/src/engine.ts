@@ -40,6 +40,7 @@ export function createInitialMeta(project: ProjectConfig): MetaSave {
     unlockedEndings: [],
     gameOverCount: 0,
     playedRetryCutsceneBranchIds: [],
+    playedRetryCutsceneGameOverIds: [],
     branchSnapshots: {}
   };
 }
@@ -92,6 +93,9 @@ export function createInitialState(
         playedRetryCutsceneBranchIds: [
           ...new Set(existingMeta.playedRetryCutsceneBranchIds ?? [])
         ],
+        playedRetryCutsceneGameOverIds: [
+          ...new Set(existingMeta.playedRetryCutsceneGameOverIds ?? [])
+        ],
         branchSnapshots: cloneBranchSnapshots(existingMeta.branchSnapshots)
       }
     : createInitialMeta(bundle.project);
@@ -134,6 +138,7 @@ function cloneEngineState(state: EngineState): EngineState {
       unlockedEndings: [...state.meta.unlockedEndings],
       gameOverCount: state.meta.gameOverCount,
       playedRetryCutsceneBranchIds: [...state.meta.playedRetryCutsceneBranchIds],
+      playedRetryCutsceneGameOverIds: [...state.meta.playedRetryCutsceneGameOverIds],
       branchSnapshots: cloneBranchSnapshots(state.meta.branchSnapshots)
     }
   };
@@ -197,7 +202,11 @@ function enterBeat(
     if (reduction.sfx) {
       events.push({ type: "AUDIO_SFX_PLAY", assetId: reduction.sfx });
     }
-    if (beat.type === "cutscene" && beat.transition && beat.transition !== "none") {
+    if (
+      (beat.type === "cutscene" || beat.type === "vn") &&
+      beat.transition &&
+      beat.transition !== "none"
+    ) {
       events.push({ type: "TRANSITION_TRIGGERED", transition: beat.transition });
     }
     if (beat.type === "wait") {
@@ -648,6 +657,8 @@ export function step(
       }
 
       const prevBgm = state.run.stage.bgm;
+      const dyingNodeId = state.run.activeEndingNodeId ?? state.run.currentNodeId;
+      const dyingNode = findNode(bundle, dyingNodeId);
       const topFrame = state.run.branchStack.pop();
       if (!topFrame) {
         state.run = createInitialRun(bundle);
@@ -693,33 +704,52 @@ export function step(
       });
       emitBgmSync(prevBgm, state.run.stage.bgm, events);
 
-      // Check retry-only cutscene (`onRetryFromGameOver`)
-      const retryCfg = branchNode.onRetryFromGameOver;
-      if (retryCfg) {
-        const playMode = retryCfg.playMode ?? "once";
-        const alreadyPlayed = state.meta.playedRetryCutsceneBranchIds.includes(
-          branchNode.id
-        );
-        const retryScene = bundle.scenes[retryCfg.sceneRef];
+      // Check retry-only cutscene priority:
+      // 1. Dying game_over node's own onRetryFromGameOver (tracked per game_over.id for playMode="once")
+      // 2. Fallback to target branch node's onRetryFromGameOver (tracked per branch.id for playMode="once")
+      const gameOverRetry =
+        dyingNode?.type === "ending" &&
+        dyingNode.endingType === "game_over" &&
+        dyingNode.onRetryFromGameOver
+          ? {
+              cfg: dyingNode.onRetryFromGameOver,
+              source: "game_over" as const,
+              sourceId: dyingNode.id
+            }
+          : null;
+      const branchRetry = branchNode.onRetryFromGameOver
+        ? {
+            cfg: branchNode.onRetryFromGameOver,
+            source: "branch" as const,
+            sourceId: branchNode.id
+          }
+        : null;
+      const activeRetry = gameOverRetry ?? branchRetry;
+
+      if (activeRetry) {
+        const playMode = activeRetry.cfg.playMode ?? "once";
+        const playedList =
+          activeRetry.source === "game_over"
+            ? state.meta.playedRetryCutsceneGameOverIds
+            : state.meta.playedRetryCutsceneBranchIds;
+        const alreadyPlayed = playedList.includes(activeRetry.sourceId);
+        const retryScene = bundle.scenes[activeRetry.cfg.sceneRef];
         if (
           retryScene &&
           retryScene.beats.length > 0 &&
           (playMode === "always" || !alreadyPlayed)
         ) {
-          const marked = addUnique(
-            state.meta.playedRetryCutsceneBranchIds,
-            branchNode.id
-          );
+          const marked = addUnique(playedList, activeRetry.sourceId);
           if (marked) {
             events.push({ type: "META_SAVE_REQUIRED", meta: { ...state.meta } });
           }
           state.run.phase = "playing_scene";
-          state.run.activeSceneRefOverride = retryCfg.sceneRef;
+          state.run.activeSceneRefOverride = activeRetry.cfg.sceneRef;
           state.run.pendingRetryBranchId = branchNode.id;
           events.push({
             type: "RETRY_CUTSCENE_STARTED",
             branchNodeId: branchNode.id,
-            sceneRef: retryCfg.sceneRef
+            sceneRef: activeRetry.cfg.sceneRef
           });
           enterBeat(state, branchNode.id, 0, 0, retryScene.beats[0]!, events);
           return { state, events };

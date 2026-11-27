@@ -34,7 +34,8 @@
                 }
               },
               "text": { "type": "string" },
-              "sfx": { "type": "string" }
+              "sfx": { "type": "string" },
+              "transition": { "enum": ["none", "fade", "flash", "shake", "wipe_left"] }
             }
           },
           {

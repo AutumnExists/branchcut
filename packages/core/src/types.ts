@@ -211,6 +211,7 @@ export const EndingNodeSchema = z.object({
   endingType: EndingTypeSchema,
   endingCode: z.string().min(1),
   sceneRef: z.string().min(1),
+  onRetryFromGameOver: RetryCutsceneSchema.optional(),
   effects: z.array(ParameterEffectSchema).optional(),
   position: PositionSchema.optional()
 });
@@ -253,7 +254,8 @@ export const VnBeatSchema = z.object({
   characters: z.array(CharacterPlacementSchema).optional(),
   clearCharacters: z.boolean().optional(),
   text: z.string(),
-  sfx: z.string().min(1).optional()
+  sfx: z.string().min(1).optional(),
+  transition: TransitionTypeSchema.optional()
 });
 export type VnBeat = z.infer<typeof VnBeatSchema>;
 
@@ -366,6 +368,7 @@ export interface MetaSave {
   unlockedEndings: string[];
   gameOverCount: number;
   playedRetryCutsceneBranchIds: string[];
+  playedRetryCutsceneGameOverIds: string[];
   branchSnapshots: Record<string, BranchVariableSnapshot>;
 }
 

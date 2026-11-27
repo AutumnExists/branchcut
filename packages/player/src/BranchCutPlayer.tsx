@@ -593,15 +593,20 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
           currentBeat?.type === "cutscene" &&
           currentBeat.mode === "panel_sequence" && (() => {
             const layouts = currentBeat.panels.map((p) => p.layout);
+            const isQuad = currentBeat.panels.length >= 4;
             const allVertical =
+              !isQuad &&
               layouts.length > 0 &&
               layouts.every((l) => l === "top" || l === "bottom");
             const allHorizontal =
+              !isQuad &&
               layouts.length > 0 &&
               layouts.every((l) => l === "left" || l === "right");
             const hasTop = layouts.includes("top");
             const hasBottom = layouts.includes("bottom");
-            const gridMode = allVertical
+            const gridMode = isQuad
+              ? "quad"
+              : allVertical
               ? "vertical"
               : allHorizontal
               ? "horizontal"

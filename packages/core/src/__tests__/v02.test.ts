@@ -217,4 +217,130 @@ describe("@branchcut/core v0.2 parameters, conditions, loops & retry cutscene", 
     res = step(b, res.state, { type: "JUMP_TO_NODE", nodeId: "b1" });
     expect(res.state.run.variables.luck).toBe(5);
   });
+
+  it("prioritizes game_over.onRetryFromGameOver per game_over.id and rewinds shared game_over dynamically to most recent branch (A-line vs N-line)", () => {
+    const bundle: StoryBundle = {
+      project: {
+        schemaVersion: "0.2.0",
+        id: "shared-retry-test",
+        title: "Shared Retry",
+        locale: "ko-KR",
+        rewind: { allowGameOverRetry: true, unlockFlowchartOnFirstEnding: true },
+        assets: { backgrounds: {}, characters: {}, cutscenes: {}, audio: {} },
+        variables: {}
+      },
+      graph: {
+        schemaVersion: "0.2.0",
+        startNodeId: "b_split",
+        nodes: [
+          {
+            id: "b_split",
+            type: "branch",
+            title: "줄 분기",
+            prompt: "?",
+            choices: [
+              { id: "go_n", text: "N줄", targetNodeId: "g3_branch" },
+              { id: "go_a", text: "A줄", targetNodeId: "g3a_branch" }
+            ]
+          },
+          {
+            id: "g3_branch",
+            type: "branch",
+            title: "N줄 분기",
+            prompt: "?",
+            onRetryFromGameOver: { sceneRef: "scenes/branch_fallback.json", playMode: "always" },
+            choices: [
+              { id: "n_trap1", text: "공유 함정", targetNodeId: "go_shared" },
+              { id: "n_trap2", text: "개별 함정", targetNodeId: "go_trap2" },
+              { id: "n_trap3", text: "폴백 함정", targetNodeId: "go_fallback" }
+            ]
+          },
+          {
+            id: "g3a_branch",
+            type: "branch",
+            title: "A줄 분기",
+            prompt: "?",
+            choices: [{ id: "a_trap1", text: "공유 함정", targetNodeId: "go_shared" }]
+          },
+          {
+            id: "go_shared",
+            type: "ending",
+            endingType: "game_over",
+            endingCode: "GO_SHARED",
+            title: "공유 사망",
+            sceneRef: "scenes/dead.json",
+            onRetryFromGameOver: { sceneRef: "scenes/retry_shared.json", playMode: "once" }
+          },
+          {
+            id: "go_trap2",
+            type: "ending",
+            endingType: "game_over",
+            endingCode: "GO_TRAP2",
+            title: "함정 2",
+            sceneRef: "scenes/dead.json",
+            onRetryFromGameOver: { sceneRef: "scenes/retry_trap2.json", playMode: "once" }
+          },
+          {
+            id: "go_fallback",
+            type: "ending",
+            endingType: "game_over",
+            endingCode: "GO_FALLBACK",
+            title: "폴백 사망",
+            sceneRef: "scenes/dead.json"
+          }
+        ]
+      },
+      scenes: {
+        "scenes/dead.json": { id: "dead", beats: [{ type: "vn", text: "사망" }] },
+        "scenes/retry_shared.json": { id: "r1", beats: [{ type: "vn", text: "공유 데자뷔" }] },
+        "scenes/retry_trap2.json": { id: "r2", beats: [{ type: "vn", text: "함정2 데자뷔" }] },
+        "scenes/branch_fallback.json": { id: "rf", beats: [{ type: "vn", text: "분기 폴백 데자뷔" }] }
+      }
+    };
+
+    expect(validateBundle(bundle).valid).toBe(true);
+
+    // 1. N-line: trap1 plays go_shared's retry (priority over g3_branch's fallback) once
+    let res = step(bundle, createInitialState(bundle), { type: "START" });
+    res = step(bundle, res.state, { type: "CHOOSE", choiceId: "go_n" });
+    res = step(bundle, res.state, { type: "CHOOSE", choiceId: "n_trap1" });
+    res = step(bundle, res.state, { type: "ADVANCE" }); // game_over
+    res = step(bundle, res.state, { type: "RETRY_LAST_BRANCH" });
+    expect(res.state.run.phase).toBe("playing_scene");
+    expect(res.state.run.activeSceneRefOverride).toBe("scenes/retry_shared.json");
+    res = step(bundle, res.state, { type: "ADVANCE" });
+    expect(res.state.run.currentNodeId).toBe("g3_branch");
+
+    // 2. Same branch, different trap2: plays go_trap2's own retry once!
+    res = step(bundle, res.state, { type: "CHOOSE", choiceId: "n_trap2" });
+    res = step(bundle, res.state, { type: "ADVANCE" });
+    res = step(bundle, res.state, { type: "RETRY_LAST_BRANCH" });
+    expect(res.state.run.activeSceneRefOverride).toBe("scenes/retry_trap2.json");
+    res = step(bundle, res.state, { type: "ADVANCE" });
+
+    // 3. Same branch, trap1 a 2nd time: skipped because go_shared already played once
+    res = step(bundle, res.state, { type: "CHOOSE", choiceId: "n_trap1" });
+    res = step(bundle, res.state, { type: "ADVANCE" });
+    res = step(bundle, res.state, { type: "RETRY_LAST_BRANCH" });
+    expect(res.state.run.phase).toBe("branch_choice");
+    expect(res.state.run.activeSceneRefOverride).toBeNull();
+
+    // 4. Trap without own retry falls back to branch.onRetryFromGameOver
+    res = step(bundle, res.state, { type: "CHOOSE", choiceId: "n_trap3" });
+    res = step(bundle, res.state, { type: "ADVANCE" });
+    res = step(bundle, res.state, { type: "RETRY_LAST_BRANCH" });
+    expect(res.state.run.activeSceneRefOverride).toBe("scenes/branch_fallback.json");
+
+    // 5. A-line enters shared go_shared -> MUST rewind dynamically to g3a_branch!
+    let aRes = step(bundle, createInitialState(bundle), { type: "START" });
+    aRes = step(bundle, aRes.state, { type: "CHOOSE", choiceId: "go_a" });
+    expect(aRes.state.run.currentNodeId).toBe("g3a_branch");
+    aRes = step(bundle, aRes.state, { type: "CHOOSE", choiceId: "a_trap1" });
+    aRes = step(bundle, aRes.state, { type: "ADVANCE" }); // game_over on go_shared
+    aRes = step(bundle, aRes.state, { type: "RETRY_LAST_BRANCH" });
+    expect(aRes.state.run.activeSceneRefOverride).toBe("scenes/retry_shared.json");
+    aRes = step(bundle, aRes.state, { type: "ADVANCE" });
+    expect(aRes.state.run.phase).toBe("branch_choice");
+    expect(aRes.state.run.currentNodeId).toBe("g3a_branch");
+  });
 });

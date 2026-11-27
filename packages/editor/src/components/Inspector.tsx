@@ -831,36 +831,90 @@ export const Inspector: React.FC<InspectorProps> = ({
         )}
 
         {selectedNode.type === "ending" && (
-          <div className="ed-grid-2">
-            <label className="ed-field">
-              <span>종료 타입</span>
-              <select
-                value={selectedNode.endingType}
-                onChange={(e) =>
-                  updateNode((n) => ({
-                    ...(n as EndingNode),
-                    endingType: e.target.value as "game_over" | "ending"
-                  }))
-                }
-              >
-                <option value="game_over">Game Over (함정/사망)</option>
-                <option value="ending">Story Ending (분기 지도 해금)</option>
-              </select>
-            </label>
-            <label className="ed-field">
-              <span>엔딩 코드</span>
-              <input
-                type="text"
-                value={selectedNode.endingCode}
-                onChange={(e) =>
-                  updateNode((n) => ({
-                    ...(n as EndingNode),
-                    endingCode: e.target.value
-                  }))
-                }
-              />
-            </label>
-          </div>
+          <>
+            <div className="ed-grid-2">
+              <label className="ed-field">
+                <span>종료 타입</span>
+                <select
+                  value={selectedNode.endingType}
+                  onChange={(e) =>
+                    updateNode((n) => ({
+                      ...(n as EndingNode),
+                      endingType: e.target.value as "game_over" | "ending"
+                    }))
+                  }
+                >
+                  <option value="game_over">Game Over (함정/사망)</option>
+                  <option value="ending">Story Ending (분기 지도 해금)</option>
+                </select>
+              </label>
+              <label className="ed-field">
+                <span>엔딩 코드</span>
+                <input
+                  type="text"
+                  value={selectedNode.endingCode}
+                  onChange={(e) =>
+                    updateNode((n) => ({
+                      ...(n as EndingNode),
+                      endingCode: e.target.value
+                    }))
+                  }
+                />
+              </label>
+            </div>
+            {selectedNode.endingType === "game_over" && (
+              <div className="ed-choice-cond-box">
+                <span className="ed-field-label">
+                  <RotateCcw size={11} style={{ verticalAlign: "-1px" }} /> 이 Game Over 전용 데자뷔 컷신 (우선 적용)
+                </span>
+                <div className="ed-grid-2">
+                  <select
+                    value={selectedNode.onRetryFromGameOver?.sceneRef ?? ""}
+                    onChange={(e) => {
+                      const ref = e.target.value;
+                      updateNode((n) => ({
+                        ...(n as EndingNode),
+                        onRetryFromGameOver: ref
+                          ? {
+                              sceneRef: ref,
+                              playMode:
+                                (n as EndingNode).onRetryFromGameOver?.playMode ?? "once"
+                            }
+                          : undefined
+                      }));
+                    }}
+                  >
+                    <option value="">(없음 — 복귀 Branch 설정 사용)</option>
+                    {sceneRefs.map((ref) => (
+                      <option key={ref} value={ref}>
+                        {ref}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    disabled={!selectedNode.onRetryFromGameOver}
+                    value={selectedNode.onRetryFromGameOver?.playMode ?? "once"}
+                    onChange={(e) =>
+                      updateNode((n) => {
+                        const en = n as EndingNode;
+                        if (!en.onRetryFromGameOver) return en;
+                        return {
+                          ...en,
+                          onRetryFromGameOver: {
+                            ...en.onRetryFromGameOver,
+                            playMode: e.target.value as RetryPlayMode
+                          }
+                        };
+                      })
+                    }
+                  >
+                    <option value="once">최초 1회만 (once)</option>
+                    <option value="always">매번 재생 (always)</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 

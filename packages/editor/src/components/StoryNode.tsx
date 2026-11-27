@@ -99,11 +99,13 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
             <span>{beatCount} beats</span>
           )}
           {node.type === "ending" && <span>{node.endingCode}</span>}
-          {node.type === "branch" && node.onRetryFromGameOver && (
-            <span className="ed-node-retry-tag" title="재시도 전용 컷신 설정됨">
-              <RotateCcw size={9} /> 데자뷔
-            </span>
-          )}
+          {(node.type === "branch" ||
+            (node.type === "ending" && node.endingType === "game_over")) &&
+            node.onRetryFromGameOver && (
+              <span className="ed-node-retry-tag" title="재시도 전용 컷신 설정됨">
+                <RotateCcw size={9} /> 데자뷔
+              </span>
+            )}
         </div>
 
         {node.type === "branch" && (

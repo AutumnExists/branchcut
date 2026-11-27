@@ -360,6 +360,9 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
       }
     } else if (node.type === "ending") {
       validateSceneRef(node.sceneRef, node.id);
+      if (node.onRetryFromGameOver) {
+        validateSceneRef(node.onRetryFromGameOver.sceneRef, node.id);
+      }
     }
   }
 

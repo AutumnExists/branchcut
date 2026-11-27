@@ -270,6 +270,13 @@
 .bc-panel-mode-horizontal .bc-panel-pin-left { grid-column: 1; }
 .bc-panel-mode-horizontal .bc-panel-pin-right { grid-column: 2; }
 
+/* 4-cut 2x2 graphic novel comic grid (4+ panels) */
+.bc-panel-mode-quad {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+
 /* Mixed graphic-novel 2x2 page (top / bottom / left / right / center / full) */
 .bc-panel-mode-comic {
   grid-template-columns: repeat(2, minmax(0, 1fr));
