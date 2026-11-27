@@ -9,38 +9,58 @@
   },
   "assets": {
     "backgrounds": {
-      "bg_hallway_smoke": "assets/bg/hallway_smoke.svg",
-      "bg_elevator_door": "assets/bg/elevator_door.svg",
-      "bg_stairwell_4f": "assets/bg/stairwell_4f.svg",
-      "bg_rooftop_dawn": "assets/bg/rooftop_dawn.svg"
+      "bg_hallway_smoke": {
+        "path": "assets/bg/hallway_smoke.svg",
+        "label": "3층 연기 자욱한 복도",
+        "tags": ["3층", "복도"]
+      },
+      "bg_elevator_door": {
+        "path": "assets/bg/elevator_door.svg",
+        "label": "3층 엘리베이터 홀",
+        "tags": ["3층", "함정"]
+      },
+      "bg_stairwell_4f": {
+        "path": "assets/bg/stairwell_4f.svg",
+        "label": "4층 비상계단 · 방화문",
+        "tags": ["4층", "비상계단"]
+      },
+      "bg_rooftop_dawn": {
+        "path": "assets/bg/rooftop_dawn.svg",
+        "label": "옥상 헬기장 (새벽)",
+        "tags": ["옥상"]
+      }
     },
     "characters": {
       "mina": {
         "name": "미나",
+        "themeColor": "#38bdf8",
+        "scale": 1,
+        "offsetY": 0,
+        "defaultExpression": "default",
         "expressions": {
-          "neutral": "assets/char/mina_neutral.svg",
-          "panic": "assets/char/mina_panic.svg",
-          "determined": "assets/char/mina_determined.svg"
+          "default": { "path": "assets/char/mina_neutral.svg", "label": "기본" },
+          "panic": { "path": "assets/char/mina_panic.svg", "label": "당황" },
+          "determined": { "path": "assets/char/mina_determined.svg", "label": "결연함" }
         }
       }
     },
     "cutscenes": {
-      "cg_fall_panel_1": "assets/cg/fall_p1.svg",
-      "cg_fall_panel_2": "assets/cg/fall_p2.svg",
-      "cg_cable_snap": "assets/cg/cable_snap.svg",
-      "cg_backdraft": "assets/cg/backdraft.svg",
-      "cg_dawn_rescue": "assets/cg/dawn_rescue.svg",
-      "cg_clock_panel_1": "assets/cg/clock_p1.svg",
-      "cg_clock_panel_2": "assets/cg/clock_p2.svg"
+      "cg_fall_panel_1": { "path": "assets/cg/fall_p1.svg", "label": "와이어 파단 (상단 컷)" },
+      "cg_fall_panel_2": { "path": "assets/cg/fall_p2.svg", "label": "승강기 추락 (하단 컷)" },
+      "cg_cable_snap": { "path": "assets/cg/cable_snap.svg", "label": "엘리베이터 신호 두절" },
+      "cg_backdraft": { "path": "assets/cg/backdraft.svg", "label": "방화문 백드래프트" },
+      "cg_dawn_rescue": { "path": "assets/cg/dawn_rescue.svg", "label": "새벽의 구조 헬기" },
+      "cg_clock_panel_1": { "path": "assets/cg/clock_p1.svg", "label": "역회전하는 시계 (좌)" },
+      "cg_clock_panel_2": { "path": "assets/cg/clock_p2.svg", "label": "03:17 시간의 틈 (우)" }
     },
     "audio": {
-      "bgm_alarm": "synth:alarm",
-      "bgm_tension": "synth:tension",
-      "bgm_dawn": "synth:dawn",
-      "sfx_quake": "synth:quake",
-      "sfx_metal_snap": "synth:snap",
-      "sfx_flame": "synth:flame",
-      "sfx_chime": "synth:chime"
+      "bgm_alarm": { "src": ["synth:alarm"], "label": "3층 비상 경보음", "kind": "bgm" },
+      "bgm_tension": { "src": ["synth:tension"], "label": "비상계단 긴장 테마", "kind": "bgm" },
+      "bgm_dawn": { "src": ["synth:dawn"], "label": "새벽 옥상 테마", "kind": "bgm" },
+      "sfx_quake": { "src": ["synth:quake"], "label": "지진 굉음", "kind": "sfx" },
+      "sfx_metal_snap": { "src": ["synth:snap"], "label": "쇠줄 끊어지는 소리", "kind": "sfx" },
+      "sfx_flame": { "src": ["synth:flame"], "label": "화염 폭발음", "kind": "sfx" },
+      "sfx_chime": { "src": ["synth:chime"], "label": "시계 차임", "kind": "sfx" }
     }
   },
   "variables": {}

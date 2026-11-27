@@ -3,6 +3,8 @@ import {
   BrowserStorageAdapter,
   createInitialState,
   getCurrentBeat,
+  getImageAssetPath,
+  resolveCharacterExpressionPath,
   step,
   type EngineCommand,
   type EngineState,
@@ -295,19 +297,52 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
   const resolveBgUrl = (bgId: string | null): string | null => {
     if (!bgId) return null;
-    const rel = bundle.project.assets.backgrounds[bgId];
+    const rel = getImageAssetPath(bundle.project.assets.backgrounds[bgId]);
     return rel ? resolveAssetUrl(rel) : null;
   };
 
   const resolveCgUrl = (cgId: string): string | null => {
-    const rel = bundle.project.assets.cutscenes[cgId];
+    const rel = getImageAssetPath(bundle.project.assets.cutscenes[cgId]);
     return rel ? resolveAssetUrl(rel) : null;
   };
 
   const resolveCharUrl = (charId: string, expression: string): string | null => {
-    const rel = bundle.project.assets.characters[charId]?.expressions[expression];
+    const rel = resolveCharacterExpressionPath(
+      bundle.project.assets.characters[charId],
+      expression
+    );
     return rel ? resolveAssetUrl(rel) : null;
   };
+
+  const resolveSpeakerInfo = () => {
+    if (!currentBeat || currentBeat.type !== "vn") {
+      return { name: null as string | null, color: undefined as string | undefined };
+    }
+    if (currentBeat.speakerCharacterId) {
+      const char = bundle.project.assets.characters[currentBeat.speakerCharacterId];
+      if (char) {
+        return { name: char.name, color: char.themeColor };
+      }
+    }
+    if (currentBeat.speaker) {
+      const matchedChar = Object.values(bundle.project.assets.characters).find(
+        (c) => c.name === currentBeat.speaker
+      );
+      return { name: currentBeat.speaker, color: matchedChar?.themeColor };
+    }
+    return { name: null, color: undefined };
+  };
+
+  const getContrastText = (hex?: string): string => {
+    if (!hex || !hex.startsWith("#") || hex.length !== 7) return "#090c14";
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.58 ? "#090c14" : "#f8fafc";
+  };
+
+  const speakerInfo = resolveSpeakerInfo();
 
   const toggleMute = () => {
     const next = !muted;
@@ -405,20 +440,29 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         {/* Character Layer (visible during VN & Branch Choice) */}
         {(currentBeat?.type !== "cutscene" || engineState.run.phase !== "playing_scene") && (
           <div className="bc-layer-chars">
-            {engineState.run.stage.characters.map((ch) => (
-              <div
-                key={`${ch.id}-${ch.slot}`}
-                className={`bc-char-slot bc-char-${ch.slot}`}
-              >
-                <AssetVisual
-                  src={resolveCharUrl(ch.id, ch.expression)}
-                  alt={`${ch.id} (${ch.expression})`}
-                  assetId={`${ch.id}:${ch.expression}`}
-                  kind="character"
-                  className="bc-char-img"
-                />
-              </div>
-            ))}
+            {engineState.run.stage.characters.map((ch) => {
+              const charDef = bundle.project.assets.characters[ch.id];
+              const scale = charDef?.scale ?? 1;
+              const offsetY = charDef?.offsetY ?? 0;
+              return (
+                <div
+                  key={`${ch.id}-${ch.slot}`}
+                  className={`bc-char-slot bc-char-${ch.slot}`}
+                >
+                  <AssetVisual
+                    src={resolveCharUrl(ch.id, ch.expression)}
+                    alt={`${charDef?.name ?? ch.id} (${ch.expression})`}
+                    assetId={`${ch.id}:${ch.expression}`}
+                    kind="character"
+                    className="bc-char-img"
+                    style={{
+                      transform: `translateY(${offsetY}px) scale(${scale})`,
+                      transformOrigin: "bottom center"
+                    }}
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -524,8 +568,20 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         {engineState.run.phase === "playing_scene" && currentBeat?.type === "vn" && (
           <div className="bc-dialogue-wrap">
             <div className="bc-dialogue-box">
-              {currentBeat.speaker && (
-                <div className="bc-speaker-badge">{currentBeat.speaker}</div>
+              {speakerInfo.name && (
+                <div
+                  className="bc-speaker-badge"
+                  style={
+                    speakerInfo.color
+                      ? {
+                          backgroundColor: speakerInfo.color,
+                          color: getContrastText(speakerInfo.color)
+                        }
+                      : undefined
+                  }
+                >
+                  {speakerInfo.name}
+                </div>
               )}
               <p className="bc-dialogue-text">{activeText.slice(0, revealedChars)}</p>
               <div className="bc-dialogue-footer">

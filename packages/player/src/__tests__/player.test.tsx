@@ -106,4 +106,36 @@ describe("@branchcut/player integration (demo-escape)", () => {
       "END_02_LOOP_TRUTH"
     ]);
   });
+
+  it("applies character themeColor, scale/offsetY, and falls back to default expression when expression is missing", () => {
+    const bundle = loadDemoBundle();
+    bundle.project.assets.characters.mina!.themeColor = "#38bdf8";
+    bundle.project.assets.characters.mina!.scale = 1.25;
+    bundle.project.assets.characters.mina!.offsetY = -24;
+    // Deliberately point beat 0 to a missing expression to verify runtime default fallback
+    bundle.scenes["scenes/intro_quake.json"]!.beats[0] = {
+      type: "vn",
+      bg: "bg_hallway_smoke",
+      speakerCharacterId: "mina",
+      speaker: "미나",
+      characters: [{ id: "mina", expression: "deleted_expr", slot: "center" }],
+      text: "폴백 테스트 대사"
+    };
+
+    render(
+      <BranchCutPlayer
+        bundle={bundle}
+        storage={new MemoryStorageAdapter()}
+        instantText={true}
+      />
+    );
+
+    const badge = document.querySelector(".bc-speaker-badge") as HTMLElement;
+    expect(badge).toHaveTextContent("미나");
+    expect(badge.style.backgroundColor).toBe("rgb(56, 189, 248)");
+
+    const charImg = document.querySelector(".bc-char-img") as HTMLImageElement;
+    expect(charImg.getAttribute("src")).toContain("mina_neutral.svg");
+    expect(charImg.style.transform).toBe("translateY(-24px) scale(1.25)");
+  });
 });

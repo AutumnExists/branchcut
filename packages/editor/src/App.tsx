@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Background,
   Controls,
@@ -17,25 +17,32 @@ import {
   validateBundle,
   type BranchNode,
   type GraphNode,
-  type SceneNode,
-  type StoryBundle
+  type SceneNode
 } from "@branchcut/core";
 import { BranchCutPlayer } from "@branchcut/player";
 import { loadBuiltInDemo } from "./demoBundle.js";
 import {
   exportPortableBundle,
+  exportZipPackage,
   importPortableBundle,
+  importZipPackage,
   openProjectFolder,
   saveProjectFolder,
   supportsLocalFolderIO,
+  writeAssetToProjectFolder,
   type DirectoryHandleLike
 } from "./io.js";
+import { loadProjectAssetBlobs, putAssetBlob } from "./assetBlobStore.js";
 import { autoLayoutBundle } from "./layout.js";
 import { clearSavedDraft, loadSavedDraft, useBundleHistory } from "./useHistory.js";
 import { StoryNodeCard, type StoryNodeData } from "./components/StoryNode.js";
 import { Toolbar } from "./components/Toolbar.js";
 import { Inspector } from "./components/Inspector.js";
 import { ValidationPanel } from "./components/ValidationPanel.js";
+import {
+  AssetLibraryModal,
+  type AssetLibraryOpenRequest
+} from "./components/AssetLibraryModal.js";
 
 const nodeTypes: NodeTypes = {
   storyNode: StoryNodeCard
@@ -63,6 +70,8 @@ export const App: React.FC = () => {
   const [assetUrlMap, setAssetUrlMap] = useState<Record<string, string>>(
     initialDemo.assetUrlMap
   );
+  const [assetBlobMap, setAssetBlobMap] = useState<Record<string, Blob>>({});
+  const [assetSizeMap, setAssetSizeMap] = useState<Record<string, number>>({});
   const [sourceLabel, setSourceLabel] = useState(initialDemo.sourceLabel);
   const [dirHandle, setDirHandle] = useState<DirectoryHandleLike | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
@@ -72,6 +81,8 @@ export const App: React.FC = () => {
     Record<string, { x: number; y: number }>
   >({});
   const [validationOpen, setValidationOpen] = useState(false);
+  const [assetLibraryReq, setAssetLibraryReq] =
+    useState<AssetLibraryOpenRequest | null>(null);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [previewConfig, setPreviewConfig] = useState<{
     open: boolean;
@@ -81,11 +92,27 @@ export const App: React.FC = () => {
 
   const previewStorage = useMemo(() => new MemoryStorageAdapter(), []);
 
+  // Hydrate standalone browser IndexedDB cached blobs for active project
+  useEffect(() => {
+    let cancelled = false;
+    void loadProjectAssetBlobs(bundle.project.id).then((cached) => {
+      if (cancelled) return;
+      if (Object.keys(cached.urls).length > 0) {
+        setAssetUrlMap((prev) => ({ ...prev, ...cached.urls }));
+        setAssetBlobMap((prev) => ({ ...prev, ...cached.blobs }));
+        setAssetSizeMap((prev) => ({ ...prev, ...cached.sizes }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bundle.project.id]);
+
   const flashToast = useCallback((msg: string) => {
     setStatusToast(msg);
     setTimeout(() => {
       setStatusToast((cur) => (cur === msg ? null : cur));
-    }, 2800);
+    }, 3000);
   }, []);
 
   const resolveAssetUrl = useCallback(
@@ -93,7 +120,34 @@ export const App: React.FC = () => {
     [assetUrlMap]
   );
 
+  const handleRegisterAssetFile = useCallback(
+    async (relativePath: string, file: File) => {
+      // 1. In Local Folder mode, copy directly to assets/... on disk
+      if (dirHandle) {
+        await writeAssetToProjectFolder(dirHandle, relativePath, file);
+      }
+      // 2. Always persist in IndexedDB Blob store for browser-standalone durability
+      await putAssetBlob(bundle.project.id, relativePath, file);
+      // 3. Immediate ObjectURL preview + size tracking
+      const url = URL.createObjectURL(file);
+      setAssetUrlMap((prev) => ({ ...prev, [relativePath]: url }));
+      setAssetBlobMap((prev) => ({ ...prev, [relativePath]: file }));
+      setAssetSizeMap((prev) => ({ ...prev, [relativePath]: file.size }));
+    },
+    [bundle.project.id, dirHandle]
+  );
+
   const validation = useMemo(() => validateBundle(bundle), [bundle]);
+
+  const totalAssetCount = useMemo(() => {
+    const a = bundle.project.assets;
+    return (
+      Object.keys(a.characters).length +
+      Object.keys(a.backgrounds).length +
+      Object.keys(a.cutscenes).length +
+      Object.keys(a.audio).length
+    );
+  }, [bundle.project.assets]);
 
   const issueCountsByNode = useMemo(() => {
     const map = new Map<string, { errors: number; warnings: number }>();
@@ -355,6 +409,8 @@ export const App: React.FC = () => {
       const opened = await openProjectFolder();
       replaceWithoutHistory(opened.bundle);
       setAssetUrlMap(opened.assetUrlMap);
+      setAssetBlobMap(opened.assetBlobMap);
+      setAssetSizeMap(opened.assetSizeMap);
       setDirHandle(opened.dirHandle);
       setSourceLabel(`로컬 폴더: ${opened.dirHandle.name}`);
       setSelectedNodeId(opened.bundle.graph.startNodeId);
@@ -377,16 +433,40 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleImportBundle = async (file: File) => {
+  const handleImportPackage = async (file: File) => {
     try {
-      const imported = await importPortableBundle(file);
-      replaceWithoutHistory(imported);
-      setDirHandle(null);
-      setSourceLabel(`번들: ${file.name}`);
-      setSelectedNodeId(imported.graph.startNodeId);
-      flashToast(`'${file.name}' 번들을 불러왔습니다.`);
+      if (file.name.toLowerCase().endsWith(".zip")) {
+        const imported = await importZipPackage(file);
+        for (const [rel, blob] of Object.entries(imported.assetBlobMap)) {
+          await putAssetBlob(imported.bundle.project.id, rel, blob);
+        }
+        replaceWithoutHistory(imported.bundle);
+        setAssetUrlMap(imported.assetUrlMap);
+        setAssetBlobMap(imported.assetBlobMap);
+        setAssetSizeMap(imported.assetSizeMap);
+        setDirHandle(null);
+        setSourceLabel(`ZIP 패키지: ${file.name}`);
+        setSelectedNodeId(imported.bundle.graph.startNodeId);
+        flashToast(`'${file.name}' ZIP 패키지와 에셋을 불러왔습니다.`);
+      } else {
+        const imported = await importPortableBundle(file);
+        replaceWithoutHistory(imported);
+        setDirHandle(null);
+        setSourceLabel(`JSON 번들: ${file.name}`);
+        setSelectedNodeId(imported.graph.startNodeId);
+        flashToast(`'${file.name}' 번들을 불러왔습니다.`);
+      }
     } catch (err) {
-      flashToast(`번들 불러오기 실패: ${String(err)}`);
+      flashToast(`불러오기 실패: ${String(err)}`);
+    }
+  };
+
+  const handleExportZip = async () => {
+    try {
+      await exportZipPackage(bundle, assetBlobMap, assetUrlMap);
+      flashToast("에셋이 포함된 .branchcut.zip 패키지를 내보냈습니다.");
+    } catch (err) {
+      flashToast(`ZIP 내보내기 실패: ${String(err)}`);
     }
   };
 
@@ -395,6 +475,8 @@ export const App: React.FC = () => {
     const demo = loadBuiltInDemo();
     replaceWithoutHistory(demo.bundle);
     setAssetUrlMap(demo.assetUrlMap);
+    setAssetBlobMap({});
+    setAssetSizeMap({});
     setDirHandle(null);
     setSourceLabel(demo.sourceLabel);
     setSelectedNodeId(demo.bundle.graph.startNodeId);
@@ -421,6 +503,7 @@ export const App: React.FC = () => {
         hasLocalDir={Boolean(dirHandle)}
         supportsFolderIO={supportsLocalFolderIO()}
         selectedNodeId={selectedNodeId}
+        totalAssetCount={totalAssetCount}
         errorCount={validation.errors.length}
         warningCount={validation.warnings.length}
         validationOpen={validationOpen}
@@ -428,12 +511,14 @@ export const App: React.FC = () => {
         onRedo={redo}
         onOpenFolder={handleOpenFolder}
         onSaveFolder={handleSaveFolder}
-        onImportBundle={handleImportBundle}
-        onExportBundle={() => {
+        onImportPackage={handleImportPackage}
+        onExportZip={handleExportZip}
+        onExportJson={() => {
           exportPortableBundle(bundle);
           flashToast("포터블 .branchcut.json 번들을 내보냈습니다.");
         }}
         onLoadDemo={handleLoadDemo}
+        onOpenAssetLibrary={() => setAssetLibraryReq({ tab: "characters" })}
         onAddNode={handleAddNode}
         onAutoLayout={() => {
           commit((prev) => autoLayoutBundle(prev));
@@ -493,8 +578,27 @@ export const App: React.FC = () => {
           resolveAssetUrl={resolveAssetUrl}
           onUpdateBundle={commit}
           onDeleteNode={handleDeleteNode}
+          onOpenAssetLibrary={(req) => setAssetLibraryReq(req)}
         />
       </div>
+
+      {/* Unified Asset & Character Library Modal */}
+      {assetLibraryReq && (
+        <AssetLibraryModal
+          bundle={bundle}
+          initialTab={assetLibraryReq.tab}
+          focusCharacterId={assetLibraryReq.focusCharacterId}
+          resolveAssetUrl={resolveAssetUrl}
+          assetSizeMap={assetSizeMap}
+          hasLocalDir={Boolean(dirHandle)}
+          onRegisterAssetFile={handleRegisterAssetFile}
+          onUpdateBundle={commit}
+          onJumpToNode={(nodeId) => setSelectedNodeId(nodeId)}
+          onNotify={flashToast}
+          onAssetCreated={assetLibraryReq.onAssetCreated}
+          onClose={() => setAssetLibraryReq(null)}
+        />
+      )}
 
       {/* Embedded Live Play Preview Modal */}
       {previewConfig.open && (

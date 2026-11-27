@@ -13,7 +13,9 @@ import {
   CheckCircle2,
   AlertCircle,
   AlertTriangle,
-  RotateCcw
+  RotateCcw,
+  FolderKanban,
+  Archive
 } from "lucide-react";
 
 export interface ToolbarProps {
@@ -25,6 +27,7 @@ export interface ToolbarProps {
   hasLocalDir: boolean;
   supportsFolderIO: boolean;
   selectedNodeId: string | null;
+  totalAssetCount: number;
   errorCount: number;
   warningCount: number;
   validationOpen: boolean;
@@ -32,9 +35,11 @@ export interface ToolbarProps {
   onRedo: () => void;
   onOpenFolder: () => void;
   onSaveFolder: () => void;
-  onImportBundle: (file: File) => void;
-  onExportBundle: () => void;
+  onImportPackage: (file: File) => void;
+  onExportZip: () => void;
+  onExportJson: () => void;
   onLoadDemo: () => void;
+  onOpenAssetLibrary: () => void;
   onAddNode: (kind: "scene" | "branch" | "game_over" | "ending") => void;
   onAutoLayout: () => void;
   onToggleValidation: () => void;
@@ -51,6 +56,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   hasLocalDir,
   supportsFolderIO,
   selectedNodeId,
+  totalAssetCount,
   errorCount,
   warningCount,
   validationOpen,
@@ -58,9 +64,11 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onRedo,
   onOpenFolder,
   onSaveFolder,
-  onImportBundle,
-  onExportBundle,
+  onImportPackage,
+  onExportZip,
+  onExportJson,
   onLoadDemo,
+  onOpenAssetLibrary,
   onAddNode,
   onAutoLayout,
   onToggleValidation,
@@ -101,23 +109,26 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           type="button"
           className="ed-btn"
           onClick={() => fileInputRef.current?.click()}
-          title=".branchcut.json 번들 불러오기"
+          title=".zip 프로젝트 패키지 또는 .branchcut.json 번들 불러오기"
         >
           <Upload size={14} /> 불러오기
         </button>
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json"
+          accept=".zip,.json"
           style={{ display: "none" }}
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) onImportBundle(f);
+            if (f) onImportPackage(f);
             e.target.value = "";
           }}
         />
-        <button type="button" className="ed-btn" onClick={onExportBundle} title="포터블 JSON 번들 내보내기">
-          <Download size={14} /> 내보내기
+        <button type="button" className="ed-btn" onClick={onExportZip} title="에셋 포함 .zip 프로젝트 패키지 내보내기">
+          <Archive size={14} /> ZIP
+        </button>
+        <button type="button" className="ed-btn" onClick={onExportJson} title="경량 JSON 번들 내보내기">
+          <Download size={14} /> JSON
         </button>
         <button type="button" className="ed-btn" onClick={onLoadDemo} title="내장 3분 샘플로 초기화">
           <RotateCcw size={14} /> 샘플
@@ -125,6 +136,15 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       </div>
 
       <div className="ed-toolbar-group">
+        <button
+          type="button"
+          className="ed-btn ed-btn-assets"
+          onClick={onOpenAssetLibrary}
+          title="캐릭터 · 배경 · 컷신 CG · 오디오 통합 라이브러리"
+        >
+          <FolderKanban size={14} /> 에셋 라이브러리 ({totalAssetCount})
+        </button>
+        <span className="ed-divider" />
         <button type="button" className="ed-btn ed-btn-icon" disabled={!canUndo} onClick={onUndo} title="실행 취소 (Ctrl+Z)">
           <Undo2 size={14} />
         </button>

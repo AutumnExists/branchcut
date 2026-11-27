@@ -18,7 +18,8 @@
     {
       "type": "vn",
       "speaker": "미나",
-      "characters": [{ "id": "mina", "expression": "neutral", "slot": "left" }],
+      "speakerCharacterId": "mina",
+      "characters": [{ "id": "mina", "expression": "default", "slot": "left" }],
       "text": "이상해… 시계가 03시 17분에서 미세하게 떨고 있어. 그리고 저 위쪽엔 옥상 점검 사다리가 있네."
     }
   ]

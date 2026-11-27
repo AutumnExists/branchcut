@@ -6,6 +6,7 @@ export interface AssetVisualProps {
   assetId?: string | null;
   kind: "bg" | "character" | "cg";
   className?: string;
+  style?: React.CSSProperties;
 }
 
 /**
@@ -17,7 +18,8 @@ export const AssetVisual: React.FC<AssetVisualProps> = ({
   alt,
   assetId,
   kind,
-  className = ""
+  className = "",
+  style
 }) => {
   const [failed, setFailed] = useState(false);
 
@@ -27,7 +29,7 @@ export const AssetVisual: React.FC<AssetVisualProps> = ({
 
   if (!src || failed) {
     return (
-      <div className={`bc-placeholder bc-placeholder-${kind} ${className}`}>
+      <div className={`bc-placeholder bc-placeholder-${kind} ${className}`} style={style}>
         <span className="bc-placeholder-badge">{kind.toUpperCase()}</span>
         <span className="bc-placeholder-id">{assetId || alt}</span>
       </div>
@@ -39,6 +41,7 @@ export const AssetVisual: React.FC<AssetVisualProps> = ({
       src={src}
       alt={alt}
       className={className}
+      style={style}
       draggable={false}
       onError={() => setFailed(true)}
     />

@@ -4,6 +4,36 @@
   "title": "BranchCut Project Configuration (v0.1)",
   "type": "object",
   "required": ["schemaVersion", "id", "title"],
+  "$defs": {
+    "imageAssetEntry": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "required": ["path"],
+          "properties": {
+            "path": { "type": "string", "minLength": 1 },
+            "label": { "type": "string" },
+            "tags": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      ]
+    },
+    "audioAssetEntry": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "required": ["src"],
+          "properties": {
+            "src": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 },
+            "label": { "type": "string" },
+            "kind": { "enum": ["bgm", "sfx"] }
+          }
+        }
+      ]
+    }
+  },
   "properties": {
     "schemaVersion": { "type": "string", "const": "0.1.0" },
     "id": { "type": "string", "minLength": 1 },
@@ -20,33 +50,35 @@
     "assets": {
       "type": "object",
       "properties": {
-        "backgrounds": { "type": "object", "additionalProperties": { "type": "string" } },
+        "backgrounds": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/imageAssetEntry" }
+        },
         "characters": {
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "required": ["name", "expressions"],
             "properties": {
-              "name": { "type": "string" },
-              "expressions": { "type": "object", "additionalProperties": { "type": "string" } }
+              "name": { "type": "string", "minLength": 1 },
+              "themeColor": { "type": "string" },
+              "scale": { "type": "number", "exclusiveMinimum": 0 },
+              "offsetY": { "type": "number" },
+              "defaultExpression": { "type": "string" },
+              "expressions": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/imageAssetEntry" }
+              }
             }
           }
         },
-        "cutscenes": { "type": "object", "additionalProperties": { "type": "string" } },
+        "cutscenes": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/imageAssetEntry" }
+        },
         "audio": {
           "type": "object",
-          "additionalProperties": {
-            "oneOf": [
-              { "type": "string" },
-              {
-                "type": "object",
-                "required": ["src"],
-                "properties": {
-                  "src": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
-                }
-              }
-            ]
-          }
+          "additionalProperties": { "$ref": "#/$defs/audioAssetEntry" }
         }
       }
     },

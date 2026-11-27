@@ -8,24 +8,49 @@ export const PositionSchema = z.object({
 });
 export type Position = z.infer<typeof PositionSchema>;
 
+export const ImageAssetObjectSchema = z.object({
+  path: z.string().min(1),
+  label: z.string().optional(),
+  tags: z.array(z.string()).optional()
+});
+export type ImageAssetObject = z.infer<typeof ImageAssetObjectSchema>;
+
+export const ImageAssetEntrySchema = z.union([
+  z.string().min(1),
+  ImageAssetObjectSchema
+]);
+export type ImageAssetEntry = z.infer<typeof ImageAssetEntrySchema>;
+
+export const AudioKindSchema = z.enum(["bgm", "sfx"]);
+export type AudioKind = z.infer<typeof AudioKindSchema>;
+
+export const AudioAssetObjectSchema = z.object({
+  src: z.array(z.string().min(1)).min(1),
+  label: z.string().optional(),
+  kind: AudioKindSchema.optional()
+});
+export type AudioAssetObject = z.infer<typeof AudioAssetObjectSchema>;
+
 export const AudioAssetEntrySchema = z.union([
   z.string().min(1),
-  z.object({
-    src: z.array(z.string().min(1)).min(1)
-  })
+  AudioAssetObjectSchema
 ]);
 export type AudioAssetEntry = z.infer<typeof AudioAssetEntrySchema>;
 
 export const CharacterAssetSchema = z.object({
   name: z.string().min(1),
-  expressions: z.record(z.string(), z.string().min(1))
+  themeColor: z.string().optional(),
+  scale: z.number().positive().optional(),
+  offsetY: z.number().optional(),
+  defaultExpression: z.string().min(1).optional(),
+  expressions: z.record(z.string(), ImageAssetEntrySchema)
 });
 export type CharacterAsset = z.infer<typeof CharacterAssetSchema>;
 
 export const ProjectAssetsSchema = z.object({
-  backgrounds: z.record(z.string(), z.string().min(1)).default({}),
+  backgrounds: z.record(z.string(), ImageAssetEntrySchema).default({}),
   characters: z.record(z.string(), CharacterAssetSchema).default({}),
-  cutscenes: z.record(z.string(), z.string().min(1)).default({}),
+  cutscenes: z.record(z.string(), ImageAssetEntrySchema).default({}),
   audio: z.record(z.string(), AudioAssetEntrySchema).default({})
 });
 export type ProjectAssets = z.infer<typeof ProjectAssetsSchema>;
@@ -147,6 +172,7 @@ export const VnBeatSchema = z.object({
   bg: z.string().min(1).nullable().optional(),
   bgm: z.string().min(1).nullable().optional(),
   speaker: z.string().nullable().optional(),
+  speakerCharacterId: z.string().min(1).nullable().optional(),
   characters: z.array(CharacterPlacementSchema).optional(),
   clearCharacters: z.boolean().optional(),
   text: z.string(),

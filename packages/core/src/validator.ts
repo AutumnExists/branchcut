@@ -181,6 +181,14 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
         checkAudio(beat.bgm, ctx);
         checkAudio(beat.sfx, ctx);
         checkCharacters(beat.characters, ctx);
+        if (beat.speakerCharacterId && !(beat.speakerCharacterId in assets.characters)) {
+          issues.push({
+            severity: "error",
+            code: "BROKEN_ASSET_REF",
+            ...ctx,
+            message: `Unknown speakerCharacterId '${beat.speakerCharacterId}'.`
+          });
+        }
       } else if (beat.type === "cutscene") {
         checkAudio(beat.sfx, ctx);
         if (beat.mode === "fullscreen_cg") {

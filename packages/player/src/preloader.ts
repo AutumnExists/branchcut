@@ -1,4 +1,9 @@
-import type { GraphNode, StoryBundle } from "@branchcut/core";
+import {
+  getImageAssetPath,
+  resolveCharacterExpressionPath,
+  type GraphNode,
+  type StoryBundle
+} from "@branchcut/core";
 import type { AssetUrlResolver } from "./audio.js";
 
 /**
@@ -36,11 +41,12 @@ export class AssetPreloader {
       if (!node) continue;
 
       if (node.type === "branch" && node.stageSnapshot) {
-        if (node.stageSnapshot.bg && assets.backgrounds[node.stageSnapshot.bg]) {
-          paths.add(assets.backgrounds[node.stageSnapshot.bg]!);
-        }
+        const bgPath = node.stageSnapshot.bg
+          ? getImageAssetPath(assets.backgrounds[node.stageSnapshot.bg])
+          : null;
+        if (bgPath) paths.add(bgPath);
         for (const c of node.stageSnapshot.characters ?? []) {
-          const p = assets.characters[c.id]?.expressions[c.expression];
+          const p = resolveCharacterExpressionPath(assets.characters[c.id], c.expression);
           if (p) paths.add(p);
         }
       }
@@ -50,20 +56,24 @@ export class AssetPreloader {
         if (!scene) continue;
         for (const beat of scene.beats) {
           if (beat.type === "vn") {
-            if (beat.bg && assets.backgrounds[beat.bg]) {
-              paths.add(assets.backgrounds[beat.bg]!);
-            }
+            const bgPath = beat.bg
+              ? getImageAssetPath(assets.backgrounds[beat.bg])
+              : null;
+            if (bgPath) paths.add(bgPath);
             for (const c of beat.characters ?? []) {
-              const p = assets.characters[c.id]?.expressions[c.expression];
+              const p = resolveCharacterExpressionPath(
+                assets.characters[c.id],
+                c.expression
+              );
               if (p) paths.add(p);
             }
           } else if (beat.type === "cutscene") {
             if (beat.mode === "fullscreen_cg") {
-              const p = assets.cutscenes[beat.image];
+              const p = getImageAssetPath(assets.cutscenes[beat.image]);
               if (p) paths.add(p);
             } else {
               for (const panel of beat.panels) {
-                const p = assets.cutscenes[panel.image];
+                const p = getImageAssetPath(assets.cutscenes[panel.image]);
                 if (p) paths.add(p);
               }
             }

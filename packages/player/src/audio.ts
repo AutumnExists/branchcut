@@ -1,4 +1,4 @@
-import type { AudioAssetEntry } from "@branchcut/core";
+import { getAudioAssetSources, type AudioAssetEntry } from "@branchcut/core";
 
 export type AssetUrlResolver = (relativePath: string) => string;
 
@@ -73,8 +73,9 @@ export class StoryAudioEngine {
   }
 
   public playBgm(entry: AudioAssetEntry, fadeMs = 300): void {
-    const key = typeof entry === "string" ? entry : entry.src.join("|");
-    if (this.currentBgmKey === key) return;
+    const sources = getAudioAssetSources(entry);
+    const key = sources.join("|");
+    if (!key || this.currentBgmKey === key) return;
 
     if (!this.unlocked) {
       this.pendingBgm = { entry, fadeMs };
@@ -84,13 +85,13 @@ export class StoryAudioEngine {
     this.stopBgm(Math.min(fadeMs, 150));
     this.currentBgmKey = key;
 
-    if (typeof entry === "string" && entry.startsWith("synth:")) {
-      this.startSynthBgm(entry.slice("synth:".length));
+    const firstSrc = sources[0];
+    if (firstSrc && firstSrc.startsWith("synth:")) {
+      this.startSynthBgm(firstSrc.slice("synth:".length));
       return;
     }
 
     if (typeof Audio === "undefined") return;
-    const sources = typeof entry === "string" ? [entry] : entry.src;
     const el = new Audio();
     el.loop = true;
     el.muted = this.muted;
@@ -102,7 +103,7 @@ export class StoryAudioEngine {
         if (s.endsWith(".mp3")) return el.canPlayType("audio/mpeg") !== "";
         if (s.endsWith(".webm")) return el.canPlayType("audio/webm") !== "";
         return true;
-      }) ?? sources[0];
+      }) ?? firstSrc;
 
     if (!chosen) return;
     el.src = this.resolveUrl(chosen);
@@ -147,14 +148,14 @@ export class StoryAudioEngine {
 
   public playSfx(entry: AudioAssetEntry): void {
     if (this.muted || !this.unlocked) return;
-    if (typeof entry === "string" && entry.startsWith("synth:")) {
-      this.triggerSynthSfx(entry.slice("synth:".length));
+    const sources = getAudioAssetSources(entry);
+    const chosen = sources[0];
+    if (!chosen) return;
+    if (chosen.startsWith("synth:")) {
+      this.triggerSynthSfx(chosen.slice("synth:".length));
       return;
     }
     if (typeof Audio === "undefined") return;
-    const sources = typeof entry === "string" ? [entry] : entry.src;
-    const chosen = sources[0];
-    if (!chosen) return;
     const el = new Audio(this.resolveUrl(chosen));
     el.volume = 0.65;
     void el.play().catch(() => {});

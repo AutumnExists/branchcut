@@ -19,6 +19,7 @@
               "bg": { "type": ["string", "null"] },
               "bgm": { "type": ["string", "null"] },
               "speaker": { "type": ["string", "null"] },
+              "speakerCharacterId": { "type": ["string", "null"] },
               "clearCharacters": { "type": "boolean" },
               "characters": {
                 "type": "array",

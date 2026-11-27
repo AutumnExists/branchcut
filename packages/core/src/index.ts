@@ -1,4 +1,5 @@
 export * from "./types.js";
+export * from "./assets.js";
 export * from "./stage.js";
 export * from "./engine.js";
 export * from "./flowchart.js";
