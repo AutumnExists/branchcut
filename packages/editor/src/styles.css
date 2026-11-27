@@ -468,6 +468,46 @@ body,
   background: rgba(15, 23, 42, 0.65);
 }
 
+.ed-panel-item-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 5px;
+  align-items: center;
+}
+
+.ed-char-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.ed-field-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.ed-char-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ed-char-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.1fr auto;
+  gap: 4px;
+  align-items: center;
+}
+
+.ed-char-row select {
+  padding: 5px 6px;
+  font-size: 11px;
+}
+
 .ed-snapshot-preview {
   padding: 8px 10px;
   border-radius: 7px;

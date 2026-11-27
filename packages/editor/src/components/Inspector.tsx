@@ -3,6 +3,8 @@ import {
   resolveStaticStageAtNode,
   type Beat,
   type BranchNode,
+  type CharacterPlacement,
+  type CharacterSlot,
   type EndingNode,
   type GraphNode,
   type PanelLayout,
@@ -33,7 +35,19 @@ export interface InspectorProps {
 }
 
 const TRANSITIONS: TransitionType[] = ["none", "fade", "flash", "shake", "wipe_left"];
-const PANEL_LAYOUTS: PanelLayout[] = ["top", "bottom", "left", "right", "center", "full"];
+const PANEL_LAYOUTS: Array<{ value: PanelLayout; label: string }> = [
+  { value: "top", label: "top (상단 가로)" },
+  { value: "bottom", label: "bottom (하단 가로)" },
+  { value: "left", label: "left (좌측 세로)" },
+  { value: "right", label: "right (우측 세로)" },
+  { value: "center", label: "center (중앙 강조)" },
+  { value: "full", label: "full (전체 화면)" }
+];
+const CHARACTER_SLOTS: Array<{ value: CharacterSlot; label: string }> = [
+  { value: "left", label: "좌측 (left)" },
+  { value: "center", label: "중앙 (center)" },
+  { value: "right", label: "우측 (right)" }
+];
 
 export const Inspector: React.FC<InspectorProps> = ({
   bundle,
@@ -51,6 +65,142 @@ export const Inspector: React.FC<InspectorProps> = ({
   const cgIds = Object.keys(bundle.project.assets.cutscenes);
   const audioIds = Object.keys(bundle.project.assets.audio);
   const charIds = Object.keys(bundle.project.assets.characters);
+
+  const renderCharacterEditor = (
+    characters: CharacterPlacement[] | undefined,
+    onChange: (next: CharacterPlacement[] | undefined) => void,
+    inheritLabel: string
+  ) => {
+    const addCharacter = () => {
+      const firstChar = charIds[0];
+      if (!firstChar) return;
+      const firstExp =
+        Object.keys(bundle.project.assets.characters[firstChar]?.expressions ?? {})[0] ??
+        "neutral";
+      const usedSlots = new Set((characters ?? []).map((c) => c.slot));
+      const freeSlot: CharacterSlot = !usedSlots.has("center")
+        ? "center"
+        : !usedSlots.has("left")
+        ? "left"
+        : "right";
+      onChange([
+        ...(characters ?? []),
+        { id: firstChar, expression: firstExp, slot: freeSlot }
+      ]);
+    };
+
+    return (
+      <div className="ed-char-editor">
+        <div className="ed-subcard-row">
+          <span className="ed-field-label">
+            등장 인물 / 위치 {characters === undefined ? `(${inheritLabel})` : `(${characters.length}명)`}
+          </span>
+          <div className="ed-beat-controls">
+            {characters !== undefined && (
+              <button
+                type="button"
+                className="ed-btn ed-btn-xs"
+                onClick={() => onChange(undefined)}
+                title="이전 상태 자동 유지로 되돌리기"
+              >
+                유지
+              </button>
+            )}
+            <button
+              type="button"
+              className="ed-btn ed-btn-xs"
+              disabled={charIds.length === 0}
+              onClick={addCharacter}
+            >
+              <Plus size={11} /> 인물
+            </button>
+          </div>
+        </div>
+
+        {characters && characters.length > 0 && (
+          <div className="ed-char-list">
+            {characters.map((ch, cIdx) => {
+              const charDef = bundle.project.assets.characters[ch.id];
+              const expIds = Object.keys(charDef?.expressions ?? {});
+              return (
+                <div key={cIdx} className="ed-char-row">
+                  <select
+                    aria-label="캐릭터 선택"
+                    value={ch.id}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      const nextExp =
+                        Object.keys(
+                          bundle.project.assets.characters[nextId]?.expressions ?? {}
+                        )[0] ?? ch.expression;
+                      onChange(
+                        characters.map((item, j) =>
+                          j === cIdx ? { ...item, id: nextId, expression: nextExp } : item
+                        )
+                      );
+                    }}
+                  >
+                    {charIds.map((id) => (
+                      <option key={id} value={id}>
+                        {bundle.project.assets.characters[id]?.name ?? id}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="표정 선택"
+                    value={ch.expression}
+                    onChange={(e) =>
+                      onChange(
+                        characters.map((item, j) =>
+                          j === cIdx ? { ...item, expression: e.target.value } : item
+                        )
+                      )
+                    }
+                  >
+                    {expIds.map((exp) => (
+                      <option key={exp} value={exp}>
+                        {exp}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="등장 위치"
+                    value={ch.slot}
+                    onChange={(e) =>
+                      onChange(
+                        characters.map((item, j) =>
+                          j === cIdx
+                            ? { ...item, slot: e.target.value as CharacterSlot }
+                            : item
+                        )
+                      )
+                    }
+                  >
+                    {CHARACTER_SLOTS.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="ed-icon-mini ed-icon-danger"
+                    title="인물 제거"
+                    onClick={() => {
+                      const next = characters.filter((_, j) => j !== cIdx);
+                      onChange(next);
+                    }}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const computedStage = useMemo(() => {
     if (!selectedNode || selectedNode.type !== "branch") return null;
@@ -468,29 +618,73 @@ export const Inspector: React.FC<InspectorProps> = ({
                 </div>
               </div>
             )}
-            <label className="ed-field">
-              <span>배경 오버라이드 (비우면 자동 상속)</span>
-              <select
-                value={selectedNode.stageSnapshot?.bg ?? ""}
-                onChange={(e) =>
-                  updateNode((n) => {
-                    const b = n as BranchNode;
-                    const bg = e.target.value || undefined;
-                    return {
-                      ...b,
-                      stageSnapshot: { ...b.stageSnapshot, bg }
-                    };
-                  })
-                }
-              >
-                <option value="">(선행 씬 자동 상속)</option>
-                {bgIds.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="ed-grid-2">
+              <label className="ed-field">
+                <span>배경 오버라이드</span>
+                <select
+                  value={selectedNode.stageSnapshot?.bg ?? ""}
+                  onChange={(e) =>
+                    updateNode((n) => {
+                      const b = n as BranchNode;
+                      const bg = e.target.value || undefined;
+                      return {
+                        ...b,
+                        stageSnapshot: { ...b.stageSnapshot, bg }
+                      };
+                    })
+                  }
+                >
+                  <option value="">(선행 씬 자동 상속)</option>
+                  {bgIds.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="ed-field">
+                <span>BGM 오버라이드</span>
+                <select
+                  value={
+                    selectedNode.stageSnapshot?.bgm === null
+                      ? "__STOP__"
+                      : selectedNode.stageSnapshot?.bgm ?? ""
+                  }
+                  onChange={(e) =>
+                    updateNode((n) => {
+                      const b = n as BranchNode;
+                      const val = e.target.value;
+                      const bgm =
+                        val === "" ? undefined : val === "__STOP__" ? null : val;
+                      return {
+                        ...b,
+                        stageSnapshot: { ...b.stageSnapshot, bgm }
+                      };
+                    })
+                  }
+                >
+                  <option value="">(자동 상속)</option>
+                  <option value="__STOP__">(BGM 정지)</option>
+                  {audioIds.map((id) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {renderCharacterEditor(
+              selectedNode.stageSnapshot?.characters,
+              (nextChars) =>
+                updateNode((n) => {
+                  const b = n as BranchNode;
+                  return {
+                    ...b,
+                    stageSnapshot: { ...b.stageSnapshot, characters: nextChars }
+                  };
+                }),
+              "자동 상속"
+            )}
           </div>
         </>
       )}
@@ -602,6 +796,33 @@ export const Inspector: React.FC<InspectorProps> = ({
                         alt={beat.bg}
                       />
                     )}
+                    {renderCharacterEditor(
+                      beat.clearCharacters ? [] : beat.characters,
+                      (nextChars) =>
+                        patchBeat(idx, {
+                          ...beat,
+                          clearCharacters: nextChars !== undefined && nextChars.length === 0 ? true : undefined,
+                          characters:
+                            nextChars !== undefined && nextChars.length > 0
+                              ? nextChars
+                              : undefined
+                        }),
+                      "이전 비트 유지"
+                    )}
+                    <label className="ed-check">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(beat.clearCharacters)}
+                        onChange={(e) =>
+                          patchBeat(idx, {
+                            ...beat,
+                            clearCharacters: e.target.checked ? true : undefined,
+                            characters: e.target.checked ? undefined : beat.characters
+                          })
+                        }
+                      />
+                      <span>모든 등장 인물 퇴장 (clearCharacters)</span>
+                    </label>
                     <label className="ed-field-sm">
                       <span>대사</span>
                       <textarea
@@ -695,7 +916,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                     <div className="ed-panel-sublist">
                       {beat.panels.map((p, pIdx) => (
                         <div key={pIdx} className="ed-panel-item">
-                          <div className="ed-grid-2">
+                          <div className="ed-panel-item-head">
                             <select
                               value={p.image}
                               onChange={(e) =>
@@ -727,11 +948,25 @@ export const Inspector: React.FC<InspectorProps> = ({
                               }
                             >
                               {PANEL_LAYOUTS.map((l) => (
-                                <option key={l} value={l}>
-                                  {l}
+                                <option key={l.value} value={l.value}>
+                                  {l.label}
                                 </option>
                               ))}
                             </select>
+                            <button
+                              type="button"
+                              className="ed-icon-mini ed-icon-danger"
+                              disabled={beat.panels.length <= 1}
+                              title="패널 삭제"
+                              onClick={() =>
+                                patchBeat(idx, {
+                                  ...beat,
+                                  panels: beat.panels.filter((_, j) => j !== pIdx)
+                                })
+                              }
+                            >
+                              <Trash2 size={12} />
+                            </button>
                           </div>
                           <input
                             type="text"

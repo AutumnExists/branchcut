@@ -50,11 +50,14 @@ describe("@branchcut/player integration (demo-escape)", () => {
 
     // Pick elevator trap
     fireEvent.click(screen.getByText(/엘리베이터를 탄다/));
-    // Advance VN -> panel 1 -> panel 2 -> fullscreen_cg -> game_over
+    // Advance VN -> panel 1 (top) -> panel 2 (bottom) -> fullscreen_cg -> game_over
     fireEvent.click(stage);
     expect(screen.getByText(/패널 1 \/ 2/)).toBeInTheDocument();
+    expect(document.querySelector(".bc-panel-mode-vertical")).toBeInTheDocument();
+    expect(document.querySelector(".bc-panel-pin-top")).toBeInTheDocument();
     fireEvent.click(stage);
     expect(screen.getByText(/패널 2 \/ 2/)).toBeInTheDocument();
+    expect(document.querySelector(".bc-panel-pin-bottom")).toBeInTheDocument();
     fireEvent.click(stage);
     fireEvent.click(stage);
 
@@ -90,9 +93,12 @@ describe("@branchcut/player integration (demo-escape)", () => {
     fireEvent.click(screen.getByRole("button", { name: /4층 비상계단 분기/ }));
     expect(screen.getByText(/방화문 너머에서 뜨거운 열기가/)).toBeInTheDocument();
 
-    // Pick secret clock choice -> 2-panel sequence -> Ending 2!
+    // Pick secret clock choice -> 2-panel horizontal sequence (left / right) -> Ending 2!
     fireEvent.click(screen.getByText(/벽시계에 손을 댄다/));
+    expect(document.querySelector(".bc-panel-mode-horizontal")).toBeInTheDocument();
+    expect(document.querySelector(".bc-panel-pin-left")).toBeInTheDocument();
     fireEvent.click(stage); // panel 2
+    expect(document.querySelector(".bc-panel-pin-right")).toBeInTheDocument();
     fireEvent.click(stage); // finalize Ending 2
     expect(screen.getByText(/END_02_LOOP_TRUTH/)).toBeInTheDocument();
     expect(storage.loadMeta(bundle.project.id)?.unlockedEndings).toEqual([

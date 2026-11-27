@@ -249,9 +249,76 @@
   min-height: 0;
 }
 
-.bc-panel-count-1 { grid-template-columns: 1fr; }
-.bc-panel-count-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.bc-panel-count-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+/* Vertical 2-tier comic panels (top / bottom) */
+.bc-panel-mode-vertical {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+.bc-panel-mode-vertical .bc-panel-pin-top { grid-row: 1; }
+.bc-panel-mode-vertical .bc-panel-pin-bottom { grid-row: 2; }
+
+/* Horizontal 2-column comic panels (left / right) */
+.bc-panel-mode-horizontal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.bc-panel-mode-horizontal .bc-panel-pin-left { grid-column: 1; }
+.bc-panel-mode-horizontal .bc-panel-pin-right { grid-column: 2; }
+
+/* Mixed graphic-novel 2x2 page (top / bottom / left / right / center / full) */
+.bc-panel-mode-comic {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.bc-panel-mode-comic .bc-panel-pin-top {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+
+.bc-panel-mode-comic .bc-panel-pin-bottom {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.bc-panel-mode-comic .bc-panel-pin-left {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+.bc-panel-mode-comic .bc-panel-pin-right {
+  grid-column: 2;
+  grid-row: 1 / -1;
+}
+
+.bc-panel-mode-comic.bc-has-top .bc-panel-pin-left,
+.bc-panel-mode-comic.bc-has-top .bc-panel-pin-right {
+  grid-row: 2;
+}
+
+.bc-panel-mode-comic.bc-has-bottom:not(.bc-has-top) .bc-panel-pin-left,
+.bc-panel-mode-comic.bc-has-bottom:not(.bc-has-top) .bc-panel-pin-right {
+  grid-row: 1;
+}
+
+.bc-panel-mode-comic .bc-panel-pin-full {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+
+.bc-panel-mode-comic .bc-panel-pin-center {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  width: 72%;
+  height: 82%;
+  place-self: center;
+  z-index: 2;
+}
 
 .bc-comic-panel {
   position: relative;

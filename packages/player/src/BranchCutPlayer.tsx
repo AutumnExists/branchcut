@@ -446,51 +446,79 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         {/* Cutscene Layer: Graphic Novel Panel Sequence */}
         {engineState.run.phase === "playing_scene" &&
           currentBeat?.type === "cutscene" &&
-          currentBeat.mode === "panel_sequence" && (
-            <div className="bc-layer-panels">
-              <div
-                className={`bc-panel-grid bc-panel-count-${Math.min(
-                  currentBeat.panels.length,
-                  3
-                )}`}
-              >
-                {currentBeat.panels.map((panel, idx) => {
-                  const revealed = idx <= engineState.run.currentSubStepIndex;
-                  const active = idx === engineState.run.currentSubStepIndex;
-                  if (!revealed) return null;
-                  return (
-                    <div
-                      key={`${panel.image}-${idx}`}
-                      className={`bc-comic-panel bc-panel-layout-${panel.layout} ${
-                        active ? "bc-comic-panel-active" : "bc-comic-panel-past"
-                      }`}
-                    >
-                      <AssetVisual
-                        src={resolveCgUrl(panel.image)}
-                        alt={panel.caption ?? panel.image}
-                        assetId={panel.image}
-                        kind="cg"
-                        className="bc-comic-panel-img"
-                      />
-                      {panel.caption && (
-                        <div className="bc-comic-caption">
-                          {active ? activeText.slice(0, revealedChars) : panel.caption}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+          currentBeat.mode === "panel_sequence" && (() => {
+            const layouts = currentBeat.panels.map((p) => p.layout);
+            const allVertical =
+              layouts.length > 0 &&
+              layouts.every((l) => l === "top" || l === "bottom");
+            const allHorizontal =
+              layouts.length > 0 &&
+              layouts.every((l) => l === "left" || l === "right");
+            const hasTop = layouts.includes("top");
+            const hasBottom = layouts.includes("bottom");
+            const gridMode = allVertical
+              ? "vertical"
+              : allHorizontal
+              ? "horizontal"
+              : "comic";
+
+            return (
+              <div className="bc-layer-panels">
+                <div
+                  className={`bc-panel-grid bc-panel-mode-${gridMode} ${
+                    hasTop ? "bc-has-top" : ""
+                  } ${hasBottom ? "bc-has-bottom" : ""}`}
+                >
+                  {currentBeat.panels.map((panel, idx) => {
+                    const revealed = idx <= engineState.run.currentSubStepIndex;
+                    const active = idx === engineState.run.currentSubStepIndex;
+                    if (!revealed) return null;
+                    const uniqueVertical =
+                      allVertical &&
+                      currentBeat.panels.length === 2 &&
+                      layouts[0] !== layouts[1];
+                    const uniqueHorizontal =
+                      allHorizontal &&
+                      currentBeat.panels.length === 2 &&
+                      layouts[0] !== layouts[1];
+                    const pinClass =
+                      gridMode === "comic" || uniqueVertical || uniqueHorizontal
+                        ? `bc-panel-pin-${panel.layout}`
+                        : "";
+                    return (
+                      <div
+                        key={`${panel.image}-${idx}`}
+                        className={`bc-comic-panel bc-panel-layout-${panel.layout} ${pinClass} ${
+                          active ? "bc-comic-panel-active" : "bc-comic-panel-past"
+                        }`}
+                      >
+                        <AssetVisual
+                          src={resolveCgUrl(panel.image)}
+                          alt={panel.caption ?? panel.image}
+                          assetId={panel.image}
+                          kind="cg"
+                          className="bc-comic-panel-img"
+                        />
+                        {panel.caption && (
+                          <div className="bc-comic-caption">
+                            {active ? activeText.slice(0, revealedChars) : panel.caption}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="bc-panel-footer">
+                  <span>
+                    패널 {engineState.run.currentSubStepIndex + 1} / {currentBeat.panels.length}
+                  </span>
+                  <span className="bc-advance-hint">
+                    클릭 또는 Space로 다음 컷 ▸
+                  </span>
+                </div>
               </div>
-              <div className="bc-panel-footer">
-                <span>
-                  패널 {engineState.run.currentSubStepIndex + 1} / {currentBeat.panels.length}
-                </span>
-                <span className="bc-advance-hint">
-                  클릭 또는 Space로 다음 컷 ▸
-                </span>
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
         {/* VN Dialogue Box */}
         {engineState.run.phase === "playing_scene" && currentBeat?.type === "vn" && (
