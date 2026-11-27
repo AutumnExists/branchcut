@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "trap_elevator",
+  "beats": [
+    {
+      "type": "vn",
+      "bg": "bg_elevator_door",
+      "speaker": "미나",
+      "characters": [{ "id": "mina", "expression": "panic", "slot": "center" }],
+      "text": "다행이다, 아직 전원이 살아있어— 문이 닫힌다!"
+    },
+    {
+      "type": "cutscene",
+      "mode": "panel_sequence",
+      "transition": "shake",
+      "sfx": "sfx_metal_snap",
+      "panels": [
+        {
+          "image": "cg_fall_panel_1",
+          "layout": "top",
+          "caption": "천장 위쪽에서 쇠줄이 찢어지는 날카로운 금속음이 울렸다."
+        },
+        {
+          "image": "cg_fall_panel_2",
+          "layout": "bottom",
+          "caption": "조명이 꺼짐과 동시에 발밑의 바닥이 순식간에 사라진다."
+        }
+      ]
+    },
+    {
+      "type": "cutscene",
+      "mode": "fullscreen_cg",
+      "image": "cg_cable_snap",
+      "transition": "flash",
+      "caption": "[GAME OVER] 끊어진 와이어 — 직전 분기점으로 회귀할 수 있습니다."
+    }
+  ]
+}

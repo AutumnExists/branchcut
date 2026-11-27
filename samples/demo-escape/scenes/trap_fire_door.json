@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "trap_fire_door",
+  "beats": [
+    {
+      "type": "vn",
+      "speaker": "미나",
+      "characters": [{ "id": "mina", "expression": "panic", "slot": "center" }],
+      "text": "잠깐, 손잡이가 너무 뜨거워— 열면 안 돼!"
+    },
+    {
+      "type": "cutscene",
+      "mode": "fullscreen_cg",
+      "image": "cg_backdraft",
+      "transition": "flash",
+      "sfx": "sfx_flame",
+      "caption": "산소가 유입되자마자 복도의 불길이 계단실을 단숨에 집어삼켰다."
+    }
+  ]
+}

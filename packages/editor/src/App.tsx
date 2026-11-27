@@ -1,0 +1,517 @@
+import React, { useCallback, useMemo, useState } from "react";
+import {
+  Background,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  MarkerType,
+  type Connection,
+  type Edge,
+  type Node,
+  type NodeChange,
+  type NodeTypes,
+  type OnNodeDrag
+} from "@xyflow/react";
+import {
+  MemoryStorageAdapter,
+  validateBundle,
+  type BranchNode,
+  type GraphNode,
+  type SceneNode,
+  type StoryBundle
+} from "@branchcut/core";
+import { BranchCutPlayer } from "@branchcut/player";
+import { loadBuiltInDemo } from "./demoBundle.js";
+import {
+  exportPortableBundle,
+  importPortableBundle,
+  openProjectFolder,
+  saveProjectFolder,
+  supportsLocalFolderIO,
+  type DirectoryHandleLike
+} from "./io.js";
+import { autoLayoutBundle } from "./layout.js";
+import { clearSavedDraft, loadSavedDraft, useBundleHistory } from "./useHistory.js";
+import { StoryNodeCard, type StoryNodeData } from "./components/StoryNode.js";
+import { Toolbar } from "./components/Toolbar.js";
+import { Inspector } from "./components/Inspector.js";
+import { ValidationPanel } from "./components/ValidationPanel.js";
+
+const nodeTypes: NodeTypes = {
+  storyNode: StoryNodeCard
+};
+
+export const App: React.FC = () => {
+  const initialDemo = useMemo(() => loadBuiltInDemo(), []);
+  const initialBundle = useMemo(
+    () => loadSavedDraft() ?? initialDemo.bundle,
+    [initialDemo.bundle]
+  );
+
+  const {
+    bundle,
+    canUndo,
+    canRedo,
+    dirty,
+    markClean,
+    commit,
+    replaceWithoutHistory,
+    undo,
+    redo
+  } = useBundleHistory(initialBundle);
+
+  const [assetUrlMap, setAssetUrlMap] = useState<Record<string, string>>(
+    initialDemo.assetUrlMap
+  );
+  const [sourceLabel, setSourceLabel] = useState(initialDemo.sourceLabel);
+  const [dirHandle, setDirHandle] = useState<DirectoryHandleLike | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
+    initialBundle.graph.startNodeId
+  );
+  const [dragPositions, setDragPositions] = useState<
+    Record<string, { x: number; y: number }>
+  >({});
+  const [validationOpen, setValidationOpen] = useState(false);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+  const [previewConfig, setPreviewConfig] = useState<{
+    open: boolean;
+    initialNodeId?: string;
+    sessionKey: number;
+  }>({ open: false, sessionKey: 0 });
+
+  const previewStorage = useMemo(() => new MemoryStorageAdapter(), []);
+
+  const flashToast = useCallback((msg: string) => {
+    setStatusToast(msg);
+    setTimeout(() => {
+      setStatusToast((cur) => (cur === msg ? null : cur));
+    }, 2800);
+  }, []);
+
+  const resolveAssetUrl = useCallback(
+    (relPath: string) => assetUrlMap[relPath] ?? relPath,
+    [assetUrlMap]
+  );
+
+  const validation = useMemo(() => validateBundle(bundle), [bundle]);
+
+  const issueCountsByNode = useMemo(() => {
+    const map = new Map<string, { errors: number; warnings: number }>();
+    for (const issue of validation.issues) {
+      if (!issue.nodeId) continue;
+      const cur = map.get(issue.nodeId) ?? { errors: 0, warnings: 0 };
+      if (issue.severity === "error") cur.errors += 1;
+      else cur.warnings += 1;
+      map.set(issue.nodeId, cur);
+    }
+    return map;
+  }, [validation.issues]);
+
+  const rfNodes: Node<StoryNodeData>[] = useMemo(() => {
+    return bundle.graph.nodes.map((node, index) => {
+      const counts = issueCountsByNode.get(node.id) ?? { errors: 0, warnings: 0 };
+      const beatCount =
+        node.type !== "branch" ? bundle.scenes[node.sceneRef]?.beats.length : undefined;
+      return {
+        id: node.id,
+        type: "storyNode",
+        position: dragPositions[node.id] ?? node.position ?? { x: index * 280, y: 120 },
+        selected: node.id === selectedNodeId,
+        data: {
+          node,
+          isStart: node.id === bundle.graph.startNodeId,
+          beatCount,
+          errorCount: counts.errors,
+          warningCount: counts.warnings
+        }
+      };
+    });
+  }, [bundle, dragPositions, issueCountsByNode, selectedNodeId]);
+
+  const rfEdges: Edge[] = useMemo(() => {
+    const edges: Edge[] = [];
+    const existingIds = new Set(bundle.graph.nodes.map((n) => n.id));
+    for (const node of bundle.graph.nodes) {
+      if (node.type === "scene" && existingIds.has(node.nextNodeId)) {
+        edges.push({
+          id: `${node.id}->${node.nextNodeId}`,
+          source: node.id,
+          sourceHandle: "next",
+          target: node.nextNodeId,
+          type: "smoothstep",
+          style: { stroke: "#60a5fa", strokeWidth: 2 },
+          markerEnd: { type: MarkerType.ArrowClosed, color: "#60a5fa" }
+        });
+      } else if (node.type === "branch") {
+        for (const c of node.choices) {
+          if (!existingIds.has(c.targetNodeId)) continue;
+          edges.push({
+            id: `${node.id}:${c.id}->${c.targetNodeId}`,
+            source: node.id,
+            sourceHandle: c.id,
+            target: c.targetNodeId,
+            type: "smoothstep",
+            style: { stroke: "#f59e0b", strokeWidth: 2 },
+            markerEnd: { type: MarkerType.ArrowClosed, color: "#f59e0b" }
+          });
+        }
+      }
+    }
+    return edges;
+  }, [bundle.graph.nodes]);
+
+  const handleConnect = useCallback(
+    (conn: Connection) => {
+      if (!conn.source || !conn.target || conn.source === conn.target) return;
+      commit((prev) => ({
+        ...prev,
+        graph: {
+          ...prev.graph,
+          nodes: prev.graph.nodes.map((n) => {
+            if (n.id !== conn.source) return n;
+            if (n.type === "scene") {
+              return { ...(n as SceneNode), nextNodeId: conn.target! };
+            }
+            if (n.type === "branch" && conn.sourceHandle) {
+              return {
+                ...(n as BranchNode),
+                choices: (n as BranchNode).choices.map((c) =>
+                  c.id === conn.sourceHandle ? { ...c, targetNodeId: conn.target! } : c
+                )
+              };
+            }
+            return n;
+          })
+        }
+      }));
+    },
+    [commit]
+  );
+
+  const handleNodesChange = useCallback((changes: NodeChange<Node<StoryNodeData>>[]) => {
+    const posUpdates: Record<string, { x: number; y: number }> = {};
+    let hasPos = false;
+    for (const ch of changes) {
+      if (ch.type === "position" && ch.position) {
+        posUpdates[ch.id] = ch.position;
+        hasPos = true;
+      }
+    }
+    if (hasPos) {
+      setDragPositions((prev) => ({ ...prev, ...posUpdates }));
+    }
+  }, []);
+
+  const handleNodeDragStop: OnNodeDrag<Node<StoryNodeData>> = useCallback(
+    (_event, dragged) => {
+      setDragPositions((prev) => {
+        const next = { ...prev };
+        delete next[dragged.id];
+        return next;
+      });
+      commit((prev) => ({
+        ...prev,
+        graph: {
+          ...prev.graph,
+          nodes: prev.graph.nodes.map((n) =>
+            n.id === dragged.id
+              ? {
+                  ...n,
+                  position: {
+                    x: Math.round(dragged.position.x),
+                    y: Math.round(dragged.position.y)
+                  }
+                }
+              : n
+          )
+        }
+      }));
+    },
+    [commit]
+  );
+
+  const handleAddNode = useCallback(
+    (kind: "scene" | "branch" | "game_over" | "ending") => {
+      const suffix = Date.now().toString(36).slice(-4);
+      const id =
+        kind === "scene"
+          ? `scene_${suffix}`
+          : kind === "branch"
+          ? `branch_${suffix}`
+          : kind === "game_over"
+          ? `trap_${suffix}`
+          : `ending_${suffix}`;
+
+      const maxX = bundle.graph.nodes.reduce(
+        (acc, n) => Math.max(acc, n.position?.x ?? 0),
+        0
+      );
+      const pos = { x: maxX + 280, y: 180 };
+
+      commit((prev) => {
+        const scenes = { ...prev.scenes };
+        let newNode: GraphNode;
+
+        if (kind === "scene") {
+          const sceneRef = `scenes/${id}.json`;
+          scenes[sceneRef] = {
+            schemaVersion: "0.1.0",
+            id,
+            beats: [{ type: "vn", speaker: null, text: "새 씬 대사를 입력하세요." }]
+          };
+          newNode = {
+            id,
+            type: "scene",
+            title: "새 씬",
+            sceneRef,
+            nextNodeId: prev.graph.startNodeId,
+            position: pos
+          };
+        } else if (kind === "branch") {
+          newNode = {
+            id,
+            type: "branch",
+            title: "새 분기점",
+            prompt: "어떻게 행동할까?",
+            choices: [
+              {
+                id: `c_${suffix}_1`,
+                text: "선택지 1",
+                targetNodeId: prev.graph.startNodeId
+              }
+            ],
+            position: pos
+          };
+        } else {
+          const sceneRef = `scenes/${id}.json`;
+          scenes[sceneRef] = {
+            schemaVersion: "0.1.0",
+            id,
+            beats: [
+              {
+                type: "vn",
+                speaker: null,
+                text:
+                  kind === "game_over"
+                    ? "함정에 걸렸습니다."
+                    : "새로운 결말에 도달했습니다."
+              }
+            ]
+          };
+          newNode = {
+            id,
+            type: "ending",
+            endingType: kind,
+            endingCode: `${kind === "game_over" ? "TRAP" : "END"}_${suffix.toUpperCase()}`,
+            title: kind === "game_over" ? "새 함정 (Game Over)" : "새 스토리 엔딩",
+            sceneRef,
+            position: pos
+          };
+        }
+
+        return {
+          ...prev,
+          graph: {
+            ...prev.graph,
+            nodes: [...prev.graph.nodes, newNode]
+          },
+          scenes
+        };
+      });
+
+      setSelectedNodeId(id);
+    },
+    [bundle.graph.nodes, commit]
+  );
+
+  const handleDeleteNode = useCallback(
+    (nodeId: string) => {
+      if (bundle.graph.nodes.length <= 1) {
+        flashToast("최소 1개의 노드가 필요합니다.");
+        return;
+      }
+      commit((prev) => {
+        const remaining = prev.graph.nodes.filter((n) => n.id !== nodeId);
+        const startNodeId =
+          prev.graph.startNodeId === nodeId
+            ? remaining[0]!.id
+            : prev.graph.startNodeId;
+        return {
+          ...prev,
+          graph: {
+            ...prev.graph,
+            startNodeId,
+            nodes: remaining
+          }
+        };
+      });
+      setSelectedNodeId(null);
+    },
+    [bundle.graph.nodes.length, commit, flashToast]
+  );
+
+  const handleOpenFolder = async () => {
+    try {
+      const opened = await openProjectFolder();
+      replaceWithoutHistory(opened.bundle);
+      setAssetUrlMap(opened.assetUrlMap);
+      setDirHandle(opened.dirHandle);
+      setSourceLabel(`로컬 폴더: ${opened.dirHandle.name}`);
+      setSelectedNodeId(opened.bundle.graph.startNodeId);
+      flashToast(`'${opened.dirHandle.name}' 폴더를 열었습니다.`);
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        flashToast(`폴더 열기 실패: ${String(err)}`);
+      }
+    }
+  };
+
+  const handleSaveFolder = async () => {
+    if (!dirHandle) return;
+    try {
+      await saveProjectFolder(dirHandle, bundle);
+      markClean();
+      flashToast(`'${dirHandle.name}' 폴더에 Git 친화 JSON으로 저장했습니다.`);
+    } catch (err) {
+      flashToast(`저장 실패: ${String(err)}`);
+    }
+  };
+
+  const handleImportBundle = async (file: File) => {
+    try {
+      const imported = await importPortableBundle(file);
+      replaceWithoutHistory(imported);
+      setDirHandle(null);
+      setSourceLabel(`번들: ${file.name}`);
+      setSelectedNodeId(imported.graph.startNodeId);
+      flashToast(`'${file.name}' 번들을 불러왔습니다.`);
+    } catch (err) {
+      flashToast(`번들 불러오기 실패: ${String(err)}`);
+    }
+  };
+
+  const handleLoadDemo = () => {
+    clearSavedDraft();
+    const demo = loadBuiltInDemo();
+    replaceWithoutHistory(demo.bundle);
+    setAssetUrlMap(demo.assetUrlMap);
+    setDirHandle(null);
+    setSourceLabel(demo.sourceLabel);
+    setSelectedNodeId(demo.bundle.graph.startNodeId);
+    flashToast("내장 3분 샘플(demo-escape)을 불러왔습니다.");
+  };
+
+  const openPreview = (nodeId?: string) => {
+    previewStorage.clearAll(bundle.project.id);
+    setPreviewConfig((p) => ({
+      open: true,
+      initialNodeId: nodeId,
+      sessionKey: p.sessionKey + 1
+    }));
+  };
+
+  return (
+    <div className="ed-root">
+      <Toolbar
+        projectTitle={bundle.project.title}
+        sourceLabel={sourceLabel}
+        dirty={dirty}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        hasLocalDir={Boolean(dirHandle)}
+        supportsFolderIO={supportsLocalFolderIO()}
+        selectedNodeId={selectedNodeId}
+        errorCount={validation.errors.length}
+        warningCount={validation.warnings.length}
+        validationOpen={validationOpen}
+        onUndo={undo}
+        onRedo={redo}
+        onOpenFolder={handleOpenFolder}
+        onSaveFolder={handleSaveFolder}
+        onImportBundle={handleImportBundle}
+        onExportBundle={() => {
+          exportPortableBundle(bundle);
+          flashToast("포터블 .branchcut.json 번들을 내보냈습니다.");
+        }}
+        onLoadDemo={handleLoadDemo}
+        onAddNode={handleAddNode}
+        onAutoLayout={() => {
+          commit((prev) => autoLayoutBundle(prev));
+          flashToast("순서도를 자동 정렬했습니다.");
+        }}
+        onToggleValidation={() => setValidationOpen((o) => !o)}
+        onPlayFromStart={() => openPreview(undefined)}
+        onPlayFromSelected={() => {
+          if (selectedNodeId) openPreview(selectedNodeId);
+        }}
+      />
+
+      <div className="ed-workspace">
+        <div className="ed-canvas-wrap">
+          <ReactFlow
+            nodes={rfNodes}
+            edges={rfEdges}
+            nodeTypes={nodeTypes}
+            fitView
+            fitViewOptions={{ padding: 0.2 }}
+            onNodeClick={(_e, node) => setSelectedNodeId(node.id)}
+            onPaneClick={() => setSelectedNodeId(null)}
+            onNodesChange={handleNodesChange}
+            onNodeDragStop={handleNodeDragStop}
+            onConnect={handleConnect}
+            colorMode="dark"
+          >
+            <Background gap={22} size={1} color="#1e293b" />
+            <Controls />
+            <MiniMap
+              nodeColor={(n) => {
+                const d = n.data as StoryNodeData;
+                if (d.node.type === "branch") return "#f59e0b";
+                if (d.node.type === "ending") {
+                  return d.node.endingType === "game_over" ? "#ef4444" : "#10b981";
+                }
+                return "#3b82f6";
+              }}
+              maskColor="rgba(9, 13, 24, 0.7)"
+            />
+          </ReactFlow>
+
+          {validationOpen && (
+            <ValidationPanel
+              validation={validation}
+              onSelectNode={(id) => setSelectedNodeId(id)}
+              onClose={() => setValidationOpen(false)}
+            />
+          )}
+
+          {statusToast && <div className="ed-toast">{statusToast}</div>}
+        </div>
+
+        <Inspector
+          bundle={bundle}
+          selectedNodeId={selectedNodeId}
+          resolveAssetUrl={resolveAssetUrl}
+          onUpdateBundle={commit}
+          onDeleteNode={handleDeleteNode}
+        />
+      </div>
+
+      {/* Embedded Live Play Preview Modal */}
+      {previewConfig.open && (
+        <div className="ed-preview-backdrop">
+          <div className="ed-preview-shell">
+            <BranchCutPlayer
+              key={previewConfig.sessionKey}
+              bundle={bundle}
+              initialNodeId={previewConfig.initialNodeId}
+              ignoreUnlockGate={Boolean(previewConfig.initialNodeId)}
+              resolveAssetUrl={resolveAssetUrl}
+              storage={previewStorage}
+              onClose={() => setPreviewConfig((p) => ({ ...p, open: false }))}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

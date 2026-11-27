@@ -1,0 +1,227 @@
+{
+  "name": "v0.1-basic-flow-and-two-tier-rewind",
+  "description": "Engine-neutral conformance fixture verifying VN -> panel_sequence sub-stepping -> game_over immediate branch rewind -> story ending flowchart unlock -> flowchart jump. Must pass identically in TypeScript (@branchcut/core) and future Godot 4 runtime.",
+  "bundle": {
+    "project": {
+      "schemaVersion": "0.1.0",
+      "id": "conformance-01",
+      "title": "Conformance Fixture",
+      "locale": "ko-KR",
+      "rewind": {
+        "allowGameOverRetry": true,
+        "unlockFlowchartOnFirstEnding": true
+      },
+      "assets": {
+        "backgrounds": {
+          "bg_hall": "assets/bg/hall.svg",
+          "bg_elevator": "assets/bg/elevator.svg",
+          "bg_roof": "assets/bg/roof.svg"
+        },
+        "characters": {
+          "mina": {
+            "name": "미나",
+            "expressions": {
+              "neutral": "assets/char/mina_neutral.svg",
+              "panic": "assets/char/mina_panic.svg"
+            }
+          }
+        },
+        "cutscenes": {
+          "cg_p1": "assets/cg/p1.svg",
+          "cg_p2": "assets/cg/p2.svg",
+          "cg_end": "assets/cg/end.svg"
+        },
+        "audio": {
+          "bgm_alarm": "assets/audio/alarm.ogg",
+          "sfx_snap": "assets/audio/snap.ogg"
+        }
+      },
+      "variables": {}
+    },
+    "graph": {
+      "schemaVersion": "0.1.0",
+      "startNodeId": "scene_intro",
+      "nodes": [
+        {
+          "id": "scene_intro",
+          "type": "scene",
+          "title": "지진 발생",
+          "sceneRef": "scenes/intro.json",
+          "nextNodeId": "branch_exit"
+        },
+        {
+          "id": "branch_exit",
+          "type": "branch",
+          "title": "탈출로 선택",
+          "prompt": "어디로 갈까?",
+          "choices": [
+            { "id": "c_elev", "text": "엘리베이터", "targetNodeId": "end_trap" },
+            { "id": "c_stairs", "text": "비상계단", "targetNodeId": "end_clear" }
+          ]
+        },
+        {
+          "id": "end_trap",
+          "type": "ending",
+          "endingType": "game_over",
+          "endingCode": "TRAP_ELEV",
+          "title": "함정: 엘리베이터",
+          "sceneRef": "scenes/trap.json"
+        },
+        {
+          "id": "end_clear",
+          "type": "ending",
+          "endingType": "ending",
+          "endingCode": "END_DAWN",
+          "title": "엔딩: 옥상 탈출",
+          "sceneRef": "scenes/clear.json"
+        }
+      ]
+    },
+    "scenes": {
+      "scenes/intro.json": {
+        "schemaVersion": "0.1.0",
+        "id": "intro",
+        "beats": [
+          {
+            "type": "vn",
+            "bg": "bg_hall",
+            "bgm": "bgm_alarm",
+            "speaker": "미나",
+            "characters": [{ "id": "mina", "expression": "panic", "slot": "center" }],
+            "text": "건물이 흔들리고 있어!"
+          }
+        ]
+      },
+      "scenes/trap.json": {
+        "schemaVersion": "0.1.0",
+        "id": "trap",
+        "beats": [
+          {
+            "type": "vn",
+            "bg": "bg_elevator",
+            "text": "엘리베이터 문이 닫혔다."
+          },
+          {
+            "type": "cutscene",
+            "mode": "panel_sequence",
+            "transition": "shake",
+            "sfx": "sfx_snap",
+            "panels": [
+              { "image": "cg_p1", "layout": "top", "caption": "와이어가 끊어졌다." },
+              { "image": "cg_p2", "layout": "bottom", "caption": "추락한다!" }
+            ]
+          }
+        ]
+      },
+      "scenes/clear.json": {
+        "schemaVersion": "0.1.0",
+        "id": "clear",
+        "beats": [
+          {
+            "type": "cutscene",
+            "mode": "fullscreen_cg",
+            "image": "cg_end",
+            "transition": "fade",
+            "caption": "옥상 문이 열렸다."
+          }
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "command": { "type": "START" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "scene_intro",
+        "currentBeatIndex": 0,
+        "stageBg": "bg_hall",
+        "stageBgm": "bgm_alarm",
+        "unlockedFlowchart": false
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "branch_exit",
+        "stageBg": "bg_hall",
+        "stageBgm": "bgm_alarm"
+      }
+    },
+    {
+      "command": { "type": "CHOOSE", "choiceId": "c_elev" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "end_trap",
+        "currentBeatIndex": 0,
+        "stageBg": "bg_elevator"
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "end_trap",
+        "currentBeatIndex": 1,
+        "currentSubStepIndex": 0
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "end_trap",
+        "currentBeatIndex": 1,
+        "currentSubStepIndex": 1
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "game_over",
+        "currentNodeId": "end_trap",
+        "activeEndingCode": "TRAP_ELEV",
+        "gameOverCount": 1,
+        "unlockedFlowchart": false
+      }
+    },
+    {
+      "command": { "type": "RETRY_LAST_BRANCH" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "branch_exit",
+        "stageBg": "bg_hall",
+        "stageBgm": "bgm_alarm",
+        "gameOverCount": 1
+      }
+    },
+    {
+      "command": { "type": "CHOOSE", "choiceId": "c_stairs" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "end_clear",
+        "currentBeatIndex": 0
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "story_ending",
+        "currentNodeId": "end_clear",
+        "activeEndingCode": "END_DAWN",
+        "unlockedFlowchart": true,
+        "unlockedEndings": ["END_DAWN"]
+      }
+    },
+    {
+      "command": { "type": "JUMP_TO_NODE", "nodeId": "branch_exit" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "branch_exit",
+        "stageBg": "bg_hall",
+        "stageBgm": "bgm_alarm"
+      }
+    }
+  ]
+}

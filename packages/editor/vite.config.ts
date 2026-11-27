@@ -1,0 +1,20 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+import path from "node:path";
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      "@branchcut/core": path.resolve(__dirname, "../core/src/index.ts"),
+      "@branchcut/player/styles.css": path.resolve(__dirname, "../player/src/styles.css"),
+      "@branchcut/player": path.resolve(__dirname, "../player/src/index.ts")
+    }
+  },
+  server: {
+    port: 5179,
+    fs: {
+      allow: [path.resolve(__dirname, "../..")]
+    }
+  }
+});

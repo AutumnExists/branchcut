@@ -1,0 +1,18 @@
+{
+  "name": "branchcut-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Engine-neutral graphic novel & branching story framework (Flowchart Editor + Hybrid VN/Cutscene Runtime)",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@branchcut/editor",
+    "build": "npm run build --workspace=@branchcut/core && npm run build --workspace=@branchcut/player && npm run build --workspace=@branchcut/editor",
+    "typecheck": "npm run typecheck --workspace=@branchcut/core && npm run typecheck --workspace=@branchcut/player && npm run typecheck --workspace=@branchcut/editor",
+    "test": "npm run test --workspace=@branchcut/core && npm run test --workspace=@branchcut/player",
+    "test:core": "npm run test --workspace=@branchcut/core",
+    "preview": "npm run preview --workspace=@branchcut/editor"
+  }
+}

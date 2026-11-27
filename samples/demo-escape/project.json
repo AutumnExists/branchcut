@@ -1,0 +1,47 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "demo-escape-3f",
+  "title": "03:17 — 3층 비상등 (BranchCut v0.1 Demo)",
+  "locale": "ko-KR",
+  "rewind": {
+    "allowGameOverRetry": true,
+    "unlockFlowchartOnFirstEnding": true
+  },
+  "assets": {
+    "backgrounds": {
+      "bg_hallway_smoke": "assets/bg/hallway_smoke.svg",
+      "bg_elevator_door": "assets/bg/elevator_door.svg",
+      "bg_stairwell_4f": "assets/bg/stairwell_4f.svg",
+      "bg_rooftop_dawn": "assets/bg/rooftop_dawn.svg"
+    },
+    "characters": {
+      "mina": {
+        "name": "미나",
+        "expressions": {
+          "neutral": "assets/char/mina_neutral.svg",
+          "panic": "assets/char/mina_panic.svg",
+          "determined": "assets/char/mina_determined.svg"
+        }
+      }
+    },
+    "cutscenes": {
+      "cg_fall_panel_1": "assets/cg/fall_p1.svg",
+      "cg_fall_panel_2": "assets/cg/fall_p2.svg",
+      "cg_cable_snap": "assets/cg/cable_snap.svg",
+      "cg_backdraft": "assets/cg/backdraft.svg",
+      "cg_dawn_rescue": "assets/cg/dawn_rescue.svg",
+      "cg_clock_panel_1": "assets/cg/clock_p1.svg",
+      "cg_clock_panel_2": "assets/cg/clock_p2.svg"
+    },
+    "audio": {
+      "bgm_alarm": "synth:alarm",
+      "bgm_tension": "synth:tension",
+      "bgm_dawn": "synth:dawn",
+      "sfx_quake": "synth:quake",
+      "sfx_metal_snap": "synth:snap",
+      "sfx_flame": "synth:flame",
+      "sfx_chime": "synth:chime"
+    }
+  },
+  "variables": {}
+}

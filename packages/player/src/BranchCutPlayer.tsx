@@ -1,0 +1,652 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BrowserStorageAdapter,
+  createInitialState,
+  getCurrentBeat,
+  step,
+  type EngineCommand,
+  type EngineState,
+  type GraphNode,
+  type RuntimeEvent,
+  type SaveStorageAdapter,
+  type StoryBundle,
+  type TransitionType
+} from "@branchcut/core";
+import {
+  GitBranch,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+  Lock,
+  Check,
+  Skull,
+  Sparkles,
+  X,
+  ChevronRight
+} from "lucide-react";
+import { StoryAudioEngine, type AssetUrlResolver } from "./audio.js";
+import { AssetPreloader } from "./preloader.js";
+import { AssetVisual } from "./AssetVisual.js";
+import { FlowchartModal } from "./FlowchartModal.js";
+
+export interface BranchCutPlayerProps {
+  bundle: StoryBundle;
+  /** Optional starting node ID (used by Editor "Play from selected node"). */
+  initialNodeId?: string;
+  /** Bypass flowchart unlock gate when jumping to initialNodeId (Editor preview). */
+  ignoreUnlockGate?: boolean;
+  /** Maps project-relative asset paths (e.g. "assets/bg/a.png") to loadable URLs. */
+  resolveAssetUrl?: AssetUrlResolver;
+  /** Persistence adapter for MetaSave and RunSession. Defaults to BrowserStorageAdapter. */
+  storage?: SaveStorageAdapter;
+  /** Disable typewriter animation (useful for fast testing or accessibility). */
+  instantText?: boolean;
+  /** Optional close button handler when embedded inside Editor modal. */
+  onClose?: () => void;
+  className?: string;
+}
+
+const TYPEWRITER_CPS = 48; // characters per second
+
+export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
+  bundle,
+  initialNodeId,
+  ignoreUnlockGate = false,
+  resolveAssetUrl = (p) => p,
+  storage,
+  instantText = false,
+  onClose,
+  className = ""
+}) => {
+  const storageAdapter = useMemo(
+    () => storage ?? new BrowserStorageAdapter(),
+    [storage]
+  );
+
+  const audioRef = useRef<StoryAudioEngine | null>(null);
+  const preloaderRef = useRef<AssetPreloader | null>(null);
+  const waitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [muted, setMuted] = useState(false);
+  const [flowchartOpen, setFlowchartOpen] = useState(false);
+  const [activeTransition, setActiveTransition] = useState<TransitionType>("none");
+  const [revealedChars, setRevealedChars] = useState(0);
+  const [lastUnlockToast, setLastUnlockToast] = useState<string | null>(null);
+
+  // Initialize state from persisted MetaSave and start immediately
+  const [engineState, setEngineState] = useState<EngineState>(() => {
+    const savedMeta = storageAdapter.loadMeta(bundle.project.id);
+    const base = createInitialState(bundle, savedMeta);
+    const startCmd: EngineCommand = initialNodeId
+      ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate: true }
+      : { type: "START" };
+    return step(bundle, base, startCmd).state;
+  });
+
+  // Setup audio engine & preloader lifecycle
+  useEffect(() => {
+    const audio = new StoryAudioEngine(resolveAssetUrl);
+    const preloader = new AssetPreloader(resolveAssetUrl);
+    audioRef.current = audio;
+    preloaderRef.current = preloader;
+    preloader.preloadAroundNode(bundle, engineState.run.currentNodeId);
+
+    // Sync initial BGM if active
+    const initialBgm = engineState.run.stage.bgm;
+    if (initialBgm && bundle.project.assets.audio[initialBgm]) {
+      audio.playBgm(bundle.project.assets.audio[initialBgm]!);
+    }
+
+    return () => {
+      if (waitTimerRef.current) clearTimeout(waitTimerRef.current);
+      audio.dispose();
+      audioRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bundle, resolveAssetUrl]);
+
+  const clearWaitTimer = useCallback(() => {
+    if (waitTimerRef.current) {
+      clearTimeout(waitTimerRef.current);
+      waitTimerRef.current = null;
+    }
+  }, []);
+
+  const handleEvents = useCallback(
+    (events: RuntimeEvent[], dispatchFn: (cmd: EngineCommand) => void) => {
+      const audio = audioRef.current;
+      const assets = bundle.project.assets;
+
+      for (const ev of events) {
+        switch (ev.type) {
+          case "NODE_ENTERED":
+            preloaderRef.current?.preloadAroundNode(bundle, ev.nodeId);
+            break;
+          case "AUDIO_BGM_PLAY": {
+            const entry = assets.audio[ev.assetId];
+            if (entry) audio?.playBgm(entry, ev.fadeMs);
+            break;
+          }
+          case "AUDIO_BGM_STOP":
+            audio?.stopBgm(ev.fadeMs);
+            break;
+          case "AUDIO_SFX_PLAY": {
+            const entry = assets.audio[ev.assetId];
+            if (entry) audio?.playSfx(entry);
+            break;
+          }
+          case "TRANSITION_TRIGGERED":
+            setActiveTransition(ev.transition);
+            break;
+          case "WAIT_REQUESTED":
+            clearWaitTimer();
+            waitTimerRef.current = setTimeout(() => {
+              dispatchFn({ type: "ADVANCE" });
+            }, ev.durationMs);
+            break;
+          case "ENDING_UNLOCKED":
+            if (ev.flowchartUnlockedNow) {
+              setLastUnlockToast("분기 지도(Flowchart)가 해금되었습니다!");
+            }
+            break;
+          case "META_SAVE_REQUIRED":
+            storageAdapter.saveMeta(ev.meta);
+            break;
+        }
+      }
+    },
+    [bundle, clearWaitTimer, storageAdapter]
+  );
+
+  const engineStateRef = useRef(engineState);
+  engineStateRef.current = engineState;
+
+  const dispatch = useCallback(
+    (command: EngineCommand) => {
+      clearWaitTimer();
+      audioRef.current?.unlock();
+      const res = step(bundle, engineStateRef.current, command);
+      engineStateRef.current = res.state;
+      setEngineState(res.state);
+      storageAdapter.saveRun(bundle.project.id, res.state.run);
+      handleEvents(res.events, dispatch);
+    },
+    [bundle, clearWaitTimer, handleEvents, storageAdapter]
+  );
+
+  // Re-initialize when bundle or initialNodeId changes (e.g. editor preview)
+  const prevInitKeyRef = useRef(`${bundle.project.id}:${initialNodeId ?? ""}`);
+  useEffect(() => {
+    const key = `${bundle.project.id}:${initialNodeId ?? ""}`;
+    if (prevInitKeyRef.current === key) return;
+    prevInitKeyRef.current = key;
+    clearWaitTimer();
+    const savedMeta = storageAdapter.loadMeta(bundle.project.id);
+    const base = createInitialState(bundle, savedMeta);
+    const cmd: EngineCommand = initialNodeId
+      ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate: true }
+      : { type: "START" };
+    const res = step(bundle, base, cmd);
+    setEngineState(res.state);
+    handleEvents(res.events, dispatch);
+  }, [bundle, initialNodeId, clearWaitTimer, storageAdapter, handleEvents, dispatch]);
+
+  const currentNode: GraphNode | undefined = useMemo(
+    () => bundle.graph.nodes.find((n) => n.id === engineState.run.currentNodeId),
+    [bundle, engineState.run.currentNodeId]
+  );
+
+  const currentBeat = useMemo(
+    () => getCurrentBeat(bundle, engineState),
+    [bundle, engineState]
+  );
+
+  const activeText = useMemo(() => {
+    if (!currentBeat) return "";
+    if (currentBeat.type === "vn") return currentBeat.text;
+    if (currentBeat.type === "cutscene" && currentBeat.mode === "fullscreen_cg") {
+      return currentBeat.caption ?? "";
+    }
+    if (currentBeat.type === "cutscene" && currentBeat.mode === "panel_sequence") {
+      const panel = currentBeat.panels[engineState.run.currentSubStepIndex];
+      return panel?.caption ?? "";
+    }
+    return "";
+  }, [currentBeat, engineState.run.currentSubStepIndex]);
+
+  // Typewriter reveal effect
+  useEffect(() => {
+    if (instantText || !activeText) {
+      setRevealedChars(activeText.length);
+      return;
+    }
+    setRevealedChars(0);
+    const stepMs = Math.max(12, Math.floor(1000 / TYPEWRITER_CPS));
+    const interval = setInterval(() => {
+      setRevealedChars((c) => {
+        if (c + 1 >= activeText.length) {
+          clearInterval(interval);
+          return activeText.length;
+        }
+        return c + 1;
+      });
+    }, stepMs);
+    return () => clearInterval(interval);
+  }, [
+    activeText,
+    instantText,
+    engineState.run.currentNodeId,
+    engineState.run.currentBeatIndex,
+    engineState.run.currentSubStepIndex
+  ]);
+
+  const isTyping = revealedChars < activeText.length;
+
+  const handleStageAdvance = useCallback(() => {
+    if (flowchartOpen) return;
+    if (engineState.run.phase !== "playing_scene") return;
+    if (isTyping) {
+      setRevealedChars(activeText.length);
+      return;
+    }
+    dispatch({ type: "ADVANCE" });
+  }, [flowchartOpen, engineState.run.phase, isTyping, activeText.length, dispatch]);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      if (e.key === "Escape" && flowchartOpen) {
+        setFlowchartOpen(false);
+        return;
+      }
+      if ((e.key === " " || e.key === "Enter") && engineState.run.phase === "playing_scene") {
+        e.preventDefault();
+        handleStageAdvance();
+        return;
+      }
+      if (engineState.run.phase === "branch_choice" && currentNode?.type === "branch") {
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < currentNode.choices.length) {
+          const c = currentNode.choices[idx];
+          if (c) dispatch({ type: "CHOOSE", choiceId: c.id });
+        }
+      }
+      if (
+        (e.key === "f" || e.key === "F") &&
+        (engineState.meta.unlockedFlowchart || ignoreUnlockGate)
+      ) {
+        setFlowchartOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    flowchartOpen,
+    engineState.run.phase,
+    engineState.meta.unlockedFlowchart,
+    ignoreUnlockGate,
+    currentNode,
+    handleStageAdvance,
+    dispatch
+  ]);
+
+  const resolveBgUrl = (bgId: string | null): string | null => {
+    if (!bgId) return null;
+    const rel = bundle.project.assets.backgrounds[bgId];
+    return rel ? resolveAssetUrl(rel) : null;
+  };
+
+  const resolveCgUrl = (cgId: string): string | null => {
+    const rel = bundle.project.assets.cutscenes[cgId];
+    return rel ? resolveAssetUrl(rel) : null;
+  };
+
+  const resolveCharUrl = (charId: string, expression: string): string | null => {
+    const rel = bundle.project.assets.characters[charId]?.expressions[expression];
+    return rel ? resolveAssetUrl(rel) : null;
+  };
+
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    audioRef.current?.setMuted(next);
+  };
+
+  const canOpenFlowchart = engineState.meta.unlockedFlowchart || ignoreUnlockGate;
+  const bgUrl = resolveBgUrl(engineState.run.stage.bg);
+  const transitionClass =
+    activeTransition !== "none" ? `bc-trans-${activeTransition}` : "";
+
+  return (
+    <div className={`bc-player ${className}`}>
+      {/* Top HUD */}
+      <header className="bc-hud">
+        <div className="bc-hud-left">
+          <span className="bc-hud-title">{bundle.project.title}</span>
+          {currentNode?.chapter && (
+            <span className="bc-hud-chip">{currentNode.chapter}</span>
+          )}
+          {currentNode && (
+            <span className="bc-hud-node-name">{currentNode.title}</span>
+          )}
+        </div>
+        <div className="bc-hud-right">
+          <button
+            type="button"
+            className={`bc-hud-btn ${canOpenFlowchart ? "bc-hud-btn-accent" : "bc-hud-btn-locked"}`}
+            disabled={!canOpenFlowchart}
+            title={
+              canOpenFlowchart
+                ? "분기 지도 열기 (F)"
+                : "첫 엔딩을 달성하면 분기 지도가 해금됩니다"
+            }
+            onClick={() => setFlowchartOpen(true)}
+          >
+            {canOpenFlowchart ? <GitBranch size={15} /> : <Lock size={15} />}
+            <span>분기 지도</span>
+          </button>
+          <button
+            type="button"
+            className="bc-hud-btn"
+            onClick={() => {
+              setLastUnlockToast(null);
+              dispatch({ type: "RESET_RUN" });
+            }}
+            title="처음부터 다시 플레이"
+          >
+            <RotateCcw size={15} />
+            <span>처음부터</span>
+          </button>
+          <button
+            type="button"
+            className="bc-icon-btn"
+            onClick={toggleMute}
+            aria-label={muted ? "음소거 해제" : "음소거"}
+          >
+            {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              className="bc-icon-btn bc-close-btn"
+              onClick={onClose}
+              aria-label="플레이어 닫기"
+            >
+              <X size={17} />
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Main Stage */}
+      <main
+        className={`bc-stage ${transitionClass}`}
+        onAnimationEnd={() => setActiveTransition("none")}
+        onClick={handleStageAdvance}
+      >
+        {/* Background Layer */}
+        <div className="bc-layer-bg">
+          {engineState.run.stage.bg ? (
+            <AssetVisual
+              src={bgUrl}
+              alt={engineState.run.stage.bg}
+              assetId={engineState.run.stage.bg}
+              kind="bg"
+              className="bc-bg-img"
+            />
+          ) : (
+            <div className="bc-bg-empty" />
+          )}
+        </div>
+
+        {/* Character Layer (visible during VN & Branch Choice) */}
+        {(currentBeat?.type !== "cutscene" || engineState.run.phase !== "playing_scene") && (
+          <div className="bc-layer-chars">
+            {engineState.run.stage.characters.map((ch) => (
+              <div
+                key={`${ch.id}-${ch.slot}`}
+                className={`bc-char-slot bc-char-${ch.slot}`}
+              >
+                <AssetVisual
+                  src={resolveCharUrl(ch.id, ch.expression)}
+                  alt={`${ch.id} (${ch.expression})`}
+                  assetId={`${ch.id}:${ch.expression}`}
+                  kind="character"
+                  className="bc-char-img"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Cutscene Layer: Fullscreen CG */}
+        {engineState.run.phase === "playing_scene" &&
+          currentBeat?.type === "cutscene" &&
+          currentBeat.mode === "fullscreen_cg" && (
+            <div className="bc-layer-cutscene">
+              <AssetVisual
+                src={resolveCgUrl(currentBeat.image)}
+                alt={currentBeat.caption ?? currentBeat.image}
+                assetId={currentBeat.image}
+                kind="cg"
+                className="bc-cg-img"
+              />
+              {currentBeat.caption && (
+                <div className="bc-caption-bar">
+                  <p>{activeText.slice(0, revealedChars)}</p>
+                  {!isTyping && <span className="bc-advance-hint">클릭하여 계속 ▸</span>}
+                </div>
+              )}
+            </div>
+          )}
+
+        {/* Cutscene Layer: Graphic Novel Panel Sequence */}
+        {engineState.run.phase === "playing_scene" &&
+          currentBeat?.type === "cutscene" &&
+          currentBeat.mode === "panel_sequence" && (
+            <div className="bc-layer-panels">
+              <div
+                className={`bc-panel-grid bc-panel-count-${Math.min(
+                  currentBeat.panels.length,
+                  3
+                )}`}
+              >
+                {currentBeat.panels.map((panel, idx) => {
+                  const revealed = idx <= engineState.run.currentSubStepIndex;
+                  const active = idx === engineState.run.currentSubStepIndex;
+                  if (!revealed) return null;
+                  return (
+                    <div
+                      key={`${panel.image}-${idx}`}
+                      className={`bc-comic-panel bc-panel-layout-${panel.layout} ${
+                        active ? "bc-comic-panel-active" : "bc-comic-panel-past"
+                      }`}
+                    >
+                      <AssetVisual
+                        src={resolveCgUrl(panel.image)}
+                        alt={panel.caption ?? panel.image}
+                        assetId={panel.image}
+                        kind="cg"
+                        className="bc-comic-panel-img"
+                      />
+                      {panel.caption && (
+                        <div className="bc-comic-caption">
+                          {active ? activeText.slice(0, revealedChars) : panel.caption}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="bc-panel-footer">
+                <span>
+                  패널 {engineState.run.currentSubStepIndex + 1} / {currentBeat.panels.length}
+                </span>
+                <span className="bc-advance-hint">
+                  클릭 또는 Space로 다음 컷 ▸
+                </span>
+              </div>
+            </div>
+          )}
+
+        {/* VN Dialogue Box */}
+        {engineState.run.phase === "playing_scene" && currentBeat?.type === "vn" && (
+          <div className="bc-dialogue-wrap">
+            <div className="bc-dialogue-box">
+              {currentBeat.speaker && (
+                <div className="bc-speaker-badge">{currentBeat.speaker}</div>
+              )}
+              <p className="bc-dialogue-text">{activeText.slice(0, revealedChars)}</p>
+              <div className="bc-dialogue-footer">
+                <span className="bc-advance-hint">
+                  {isTyping ? "클릭하여 즉시 표시" : "클릭 / Space ▸"}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Wait indicator */}
+        {engineState.run.phase === "playing_scene" && currentBeat?.type === "wait" && (
+          <div className="bc-wait-pill">…</div>
+        )}
+
+        {/* Branch Choice Overlay */}
+        {engineState.run.phase === "branch_choice" &&
+          currentNode?.type === "branch" && (
+            <div
+              className="bc-choice-overlay"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="bc-choice-panel">
+                <div className="bc-choice-eyebrow">
+                  <GitBranch size={14} /> BRANCH · {currentNode.title}
+                </div>
+                <h2 className="bc-choice-prompt">{currentNode.prompt}</h2>
+                <div className="bc-choice-list">
+                  {currentNode.choices.map((choice, idx) => {
+                    const seen = engineState.meta.selectedChoiceIds.includes(choice.id);
+                    return (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        className={`bc-choice-btn ${seen ? "bc-choice-seen" : ""}`}
+                        onClick={() => dispatch({ type: "CHOOSE", choiceId: choice.id })}
+                      >
+                        <span className="bc-choice-num">{idx + 1}</span>
+                        <span className="bc-choice-text">{choice.text}</span>
+                        {seen ? (
+                          <span className="bc-choice-seen-tag">
+                            <Check size={13} /> 선택함
+                          </span>
+                        ) : (
+                          <ChevronRight size={16} className="bc-choice-arrow" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+        {/* Game Over Overlay */}
+        {engineState.run.phase === "game_over" && currentNode?.type === "ending" && (
+          <div
+            className="bc-ending-overlay bc-ending-gameover"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bc-ending-card">
+              <div className="bc-ending-badge bc-badge-crimson">
+                <Skull size={16} /> GAME OVER · {currentNode.endingCode}
+              </div>
+              <h2 className="bc-ending-title">{currentNode.title}</h2>
+              <p className="bc-ending-desc">
+                치명적인 함정에 걸렸습니다. 직전 분기점으로 즉시 되돌아가 다른 선택을 시도할 수 있습니다.
+              </p>
+              <div className="bc-ending-actions">
+                {bundle.project.rewind.allowGameOverRetry && (
+                  <button
+                    type="button"
+                    className="bc-btn bc-btn-crimson"
+                    onClick={() => dispatch({ type: "RETRY_LAST_BRANCH" })}
+                  >
+                    <RotateCcw size={16} /> 직전 분기점으로 돌아가기
+                  </button>
+                )}
+                {canOpenFlowchart && (
+                  <button
+                    type="button"
+                    className="bc-btn bc-btn-secondary"
+                    onClick={() => setFlowchartOpen(true)}
+                  >
+                    <GitBranch size={16} /> 분기 지도 열기
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Story Ending Overlay */}
+        {engineState.run.phase === "story_ending" && currentNode?.type === "ending" && (
+          <div
+            className="bc-ending-overlay bc-ending-story"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bc-ending-card">
+              <div className="bc-ending-badge bc-badge-emerald">
+                <Sparkles size={16} /> STORY ENDING · {currentNode.endingCode}
+              </div>
+              <h2 className="bc-ending-title">{currentNode.title}</h2>
+              {lastUnlockToast && (
+                <div className="bc-unlock-banner">{lastUnlockToast}</div>
+              )}
+              <p className="bc-ending-desc">
+                달성한 엔딩: <strong>{engineState.meta.unlockedEndings.length}</strong>개 · 이제 분기 지도에서 경험한 모든 분기점으로 회귀해 숨겨진 결말을 탐색할 수 있습니다.
+              </p>
+              <div className="bc-ending-actions">
+                {canOpenFlowchart && (
+                  <button
+                    type="button"
+                    className="bc-btn bc-btn-emerald"
+                    onClick={() => setFlowchartOpen(true)}
+                  >
+                    <GitBranch size={16} /> 분기 지도 열기
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="bc-btn bc-btn-secondary"
+                  onClick={() => {
+                    setLastUnlockToast(null);
+                    dispatch({ type: "RESET_RUN" });
+                  }}
+                >
+                  <RotateCcw size={16} /> 처음부터 다시 플레이
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* In-Game Flowchart Modal */}
+      {flowchartOpen && (
+        <FlowchartModal
+          bundle={bundle}
+          meta={engineState.meta}
+          currentNodeId={engineState.run.currentNodeId}
+          onJumpToNode={(nodeId) => {
+            setFlowchartOpen(false);
+            dispatch({ type: "JUMP_TO_NODE", nodeId, ignoreUnlockGate });
+          }}
+          onClose={() => setFlowchartOpen(false)}
+        />
+      )}
+    </div>
+  );
+};

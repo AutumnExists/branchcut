@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "ending_loop_truth",
+  "beats": [
+    {
+      "type": "cutscene",
+      "mode": "panel_sequence",
+      "transition": "wipe_left",
+      "sfx": "sfx_chime",
+      "panels": [
+        {
+          "image": "cg_clock_panel_1",
+          "layout": "left",
+          "caption": "유리 너머의 초침이 역회전하며 3층의 연기가 천장으로 빨려 들어간다."
+        },
+        {
+          "image": "cg_clock_panel_2",
+          "layout": "right",
+          "caption": "이 건물은 무너진 게 아니다. 누군가가 03시 17분을 계속 되감고 있었다."
+        }
+      ]
+    }
+  ]
+}

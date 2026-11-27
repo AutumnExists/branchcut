@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://branchcut.dev/schemas/v0.1/scene.schema.json",
+  "title": "BranchCut Micro Scene Timeline (v0.1)",
+  "type": "object",
+  "required": ["id", "beats"],
+  "properties": {
+    "schemaVersion": { "type": "string", "default": "0.1.0" },
+    "id": { "type": "string", "minLength": 1 },
+    "beats": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["type", "text"],
+            "properties": {
+              "type": { "const": "vn" },
+              "bg": { "type": ["string", "null"] },
+              "bgm": { "type": ["string", "null"] },
+              "speaker": { "type": ["string", "null"] },
+              "clearCharacters": { "type": "boolean" },
+              "characters": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "expression", "slot"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "expression": { "type": "string" },
+                    "slot": { "enum": ["left", "center", "right"] }
+                  }
+                }
+              },
+              "text": { "type": "string" },
+              "sfx": { "type": "string" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "mode", "image"],
+            "properties": {
+              "type": { "const": "cutscene" },
+              "mode": { "const": "fullscreen_cg" },
+              "image": { "type": "string" },
+              "transition": { "enum": ["none", "fade", "flash", "shake", "wipe_left"] },
+              "caption": { "type": "string" },
+              "sfx": { "type": "string" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "mode", "panels"],
+            "properties": {
+              "type": { "const": "cutscene" },
+              "mode": { "const": "panel_sequence" },
+              "transition": { "enum": ["none", "fade", "flash", "shake", "wipe_left"] },
+              "sfx": { "type": "string" },
+              "panels": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["image", "layout"],
+                  "properties": {
+                    "image": { "type": "string" },
+                    "layout": { "enum": ["top", "bottom", "left", "right", "center", "full"] },
+                    "caption": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": { "const": "audio" },
+              "bgm": { "type": ["string", "null"] },
+              "sfx": { "type": "string" },
+              "fadeMs": { "type": "number", "minimum": 0 }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "durationMs"],
+            "properties": {
+              "type": { "const": "wait" },
+              "durationMs": { "type": "number", "minimum": 0 }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

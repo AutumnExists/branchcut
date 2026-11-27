@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "ending_dawn_rescue",
+  "beats": [
+    {
+      "type": "cutscene",
+      "mode": "fullscreen_cg",
+      "image": "cg_dawn_rescue",
+      "transition": "fade",
+      "sfx": "sfx_chime",
+      "caption": "멀리서 구조 헬기의 탐조등이 옥상을 비춘다. 하지만 미나의 손목시계는 여전히 03시 17분을 가리키고 있었다."
+    }
+  ]
+}

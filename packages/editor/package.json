@@ -1,0 +1,30 @@
+{
+  "name": "@branchcut/editor",
+  "version": "0.1.0",
+  "description": "Visual Flowchart Editor and Instant Preview Studio for BranchCut",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@branchcut/core": "*",
+    "@branchcut/player": "*",
+    "@dagrejs/dagre": "^1.1.4",
+    "@xyflow/react": "^12.4.4",
+    "lucide-react": "^0.483.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0"
+  }
+}

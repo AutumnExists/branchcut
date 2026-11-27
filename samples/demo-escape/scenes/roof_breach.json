@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "roof_breach",
+  "beats": [
+    {
+      "type": "vn",
+      "bg": "bg_rooftop_dawn",
+      "bgm": "bgm_dawn",
+      "speaker": "미나",
+      "characters": [{ "id": "mina", "expression": "determined", "slot": "center" }],
+      "text": "해치가 열렸어! 차가운 새벽 바람이야… 살아남았어!"
+    },
+    {
+      "type": "wait",
+      "durationMs": 500
+    }
+  ]
+}

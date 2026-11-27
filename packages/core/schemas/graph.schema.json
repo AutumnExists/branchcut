@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://branchcut.dev/schemas/v0.1/graph.schema.json",
+  "title": "BranchCut Macro Story Graph (v0.1)",
+  "type": "object",
+  "required": ["schemaVersion", "startNodeId", "nodes"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "0.1.0" },
+    "startNodeId": { "type": "string", "minLength": 1 },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "type", "title", "sceneRef", "nextNodeId"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "type": { "const": "scene" },
+              "title": { "type": "string", "minLength": 1 },
+              "chapter": { "type": "string" },
+              "sceneRef": { "type": "string", "minLength": 1 },
+              "nextNodeId": { "type": "string", "minLength": 1 },
+              "position": {
+                "type": "object",
+                "required": ["x", "y"],
+                "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["id", "type", "title", "prompt", "choices"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "type": { "const": "branch" },
+              "title": { "type": "string", "minLength": 1 },
+              "chapter": { "type": "string" },
+              "prompt": { "type": "string", "minLength": 1 },
+              "stageSnapshot": {
+                "type": "object",
+                "properties": {
+                  "bg": { "type": ["string", "null"] },
+                  "bgm": { "type": ["string", "null"] },
+                  "characters": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": ["id", "expression", "slot"],
+                      "properties": {
+                        "id": { "type": "string" },
+                        "expression": { "type": "string" },
+                        "slot": { "enum": ["left", "center", "right"] }
+                      }
+                    }
+                  }
+                }
+              },
+              "choices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "text", "targetNodeId"],
+                  "properties": {
+                    "id": { "type": "string", "minLength": 1 },
+                    "text": { "type": "string", "minLength": 1 },
+                    "targetNodeId": { "type": "string", "minLength": 1 }
+                  }
+                }
+              },
+              "position": {
+                "type": "object",
+                "required": ["x", "y"],
+                "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["id", "type", "title", "endingType", "endingCode", "sceneRef"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "type": { "const": "ending" },
+              "title": { "type": "string", "minLength": 1 },
+              "chapter": { "type": "string" },
+              "endingType": { "enum": ["game_over", "ending"] },
+              "endingCode": { "type": "string", "minLength": 1 },
+              "sceneRef": { "type": "string", "minLength": 1 },
+              "position": {
+                "type": "object",
+                "required": ["x", "y"],
+                "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

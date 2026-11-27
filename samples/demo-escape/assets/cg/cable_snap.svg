@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#09070b"/>
+  <radialGradient id="g" cx="50%" cy="50%" r="55%">
+    <stop offset="0%" stop-color="#dc2626" stop-opacity="0.7"/>
+    <stop offset="100%" stop-color="#09070b" stop-opacity="0"/>
+  </radialGradient>
+  <rect width="1280" height="720" fill="url(#g)"/>
+  <text x="640" y="340" text-anchor="middle" fill="#fecaca" font-family="monospace" font-size="56" font-weight="800" letter-spacing="8">SIGNAL LOST</text>
+  <text x="640" y="405" text-anchor="middle" fill="#f87171" font-family="monospace" font-size="24">TRAP_01_ELEVATOR</text>
+</svg>

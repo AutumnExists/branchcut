@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "0.1.0",
+  "startNodeId": "scene_01_quake",
+  "nodes": [
+    {
+      "id": "scene_01_quake",
+      "type": "scene",
+      "title": "3층 비상등 점등",
+      "chapter": "3F",
+      "sceneRef": "scenes/intro_quake.json",
+      "nextNodeId": "branch_01_corridor",
+      "position": { "x": 40, "y": 180 }
+    },
+    {
+      "id": "branch_01_corridor",
+      "type": "branch",
+      "title": "3층 탈출 경로 선택",
+      "chapter": "3F",
+      "prompt": "검은 연기가 복도를 덮치고 있다. 어디로 이동할까?",
+      "choices": [
+        {
+          "id": "c_elevator",
+          "text": "아직 불이 켜진 엘리베이터를 탄다",
+          "targetNodeId": "end_trap_elevator"
+        },
+        {
+          "id": "c_stairs",
+          "text": "비상계단 문을 밀고 나간다",
+          "targetNodeId": "scene_02_stairs"
+        }
+      ],
+      "position": { "x": 340, "y": 180 }
+    },
+    {
+      "id": "end_trap_elevator",
+      "type": "ending",
+      "endingType": "game_over",
+      "endingCode": "TRAP_01_ELEVATOR",
+      "title": "함정: 끊어진 와이어",
+      "chapter": "3F",
+      "sceneRef": "scenes/trap_elevator.json",
+      "position": { "x": 680, "y": 40 }
+    },
+    {
+      "id": "scene_02_stairs",
+      "type": "scene",
+      "title": "4층 방화문과 멈춘 시계",
+      "chapter": "4F",
+      "sceneRef": "scenes/f4_stairs.json",
+      "nextNodeId": "branch_02_fire_door",
+      "position": { "x": 680, "y": 240 }
+    },
+    {
+      "id": "branch_02_fire_door",
+      "type": "branch",
+      "title": "4층 비상계단 분기",
+      "chapter": "4F",
+      "prompt": "방화문 너머에서 뜨거운 열기가 느껴진다. 어떻게 돌파할까?",
+      "choices": [
+        {
+          "id": "c_open_bare",
+          "text": "지체할 수 없다. 방화문 손잡이를 당겨 연다",
+          "targetNodeId": "end_trap_backdraft"
+        },
+        {
+          "id": "c_roof_ladder",
+          "text": "벽면 점검 사다리를 타고 옥상 해치로 오른다",
+          "targetNodeId": "scene_03_roof"
+        },
+        {
+          "id": "c_inspect_clock",
+          "text": "03:17에 멈춰 진동하는 벽시계에 손을 댄다",
+          "targetNodeId": "end_loop_truth"
+        }
+      ],
+      "position": { "x": 980, "y": 240 }
+    },
+    {
+      "id": "end_trap_backdraft",
+      "type": "ending",
+      "endingType": "game_over",
+      "endingCode": "TRAP_02_BACKDRAFT",
+      "title": "함정: 백드래프트",
+      "chapter": "4F",
+      "sceneRef": "scenes/trap_fire_door.json",
+      "position": { "x": 1320, "y": 60 }
+    },
+    {
+      "id": "scene_03_roof",
+      "type": "scene",
+      "title": "옥상 해치 개방",
+      "chapter": "ROOF",
+      "sceneRef": "scenes/roof_breach.json",
+      "nextNodeId": "end_dawn_rescue",
+      "position": { "x": 1320, "y": 240 }
+    },
+    {
+      "id": "end_dawn_rescue",
+      "type": "ending",
+      "endingType": "ending",
+      "endingCode": "END_01_DAWN_RESCUE",
+      "title": "엔딩 1: 새벽의 헬기장",
+      "chapter": "ROOF",
+      "sceneRef": "scenes/ending_dawn_rescue.json",
+      "position": { "x": 1620, "y": 240 }
+    },
+    {
+      "id": "end_loop_truth",
+      "type": "ending",
+      "endingType": "ending",
+      "endingCode": "END_02_LOOP_TRUTH",
+      "title": "엔딩 2: 03시 17분의 틈",
+      "chapter": "4F",
+      "sceneRef": "scenes/ending_loop_truth.json",
+      "position": { "x": 1320, "y": 420 }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <radialGradient id="fire" cx="50%" cy="55%" r="60%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#f97316"/>
+      <stop offset="85%" stop-color="#991b1b"/>
+      <stop offset="100%" stop-color="#140707"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#fire)"/>
+  <text x="640" y="370" text-anchor="middle" fill="#fff7ed" font-family="sans-serif" font-size="52" font-weight="900">BACKDRAFT</text>
+</svg>

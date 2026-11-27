@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://branchcut.dev/schemas/v0.1/project.schema.json",
+  "title": "BranchCut Project Configuration (v0.1)",
+  "type": "object",
+  "required": ["schemaVersion", "id", "title"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "0.1.0" },
+    "id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "locale": { "type": "string", "default": "ko-KR" },
+    "rewind": {
+      "type": "object",
+      "properties": {
+        "allowGameOverRetry": { "type": "boolean", "default": true },
+        "unlockFlowchartOnFirstEnding": { "type": "boolean", "default": true }
+      },
+      "additionalProperties": true
+    },
+    "assets": {
+      "type": "object",
+      "properties": {
+        "backgrounds": { "type": "object", "additionalProperties": { "type": "string" } },
+        "characters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["name", "expressions"],
+            "properties": {
+              "name": { "type": "string" },
+              "expressions": { "type": "object", "additionalProperties": { "type": "string" } }
+            }
+          }
+        },
+        "cutscenes": { "type": "object", "additionalProperties": { "type": "string" } },
+        "audio": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "required": ["src"],
+                "properties": {
+                  "src": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "variables": { "type": "object", "description": "Reserved for v0.2 hidden parameters" }
+  }
+}

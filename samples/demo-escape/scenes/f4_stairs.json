@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "f4_stairs",
+  "beats": [
+    {
+      "type": "vn",
+      "bg": "bg_stairwell_4f",
+      "bgm": "bgm_tension",
+      "speaker": "미나",
+      "characters": [{ "id": "mina", "expression": "determined", "slot": "left" }],
+      "text": "엘리베이터는 함정이었어. 방금 승강로 쪽에서 엄청난 굉음이 울렸다고!"
+    },
+    {
+      "type": "vn",
+      "speaker": null,
+      "text": "4층 계단참에 올라서자 붉게 달아오른 방화문과 그 옆 벽면의 멈춘 시계가 눈에 들어온다."
+    },
+    {
+      "type": "vn",
+      "speaker": "미나",
+      "characters": [{ "id": "mina", "expression": "neutral", "slot": "left" }],
+      "text": "이상해… 시계가 03시 17분에서 미세하게 떨고 있어. 그리고 저 위쪽엔 옥상 점검 사다리가 있네."
+    }
+  ]
+}

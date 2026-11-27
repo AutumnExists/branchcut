@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "0.1.0",
+  "id": "intro_quake",
+  "beats": [
+    {
+      "type": "vn",
+      "bg": "bg_hallway_smoke",
+      "bgm": "bgm_alarm",
+      "sfx": "sfx_quake",
+      "speaker": null,
+      "text": "03시 17분. 둔탁한 굉음과 함께 건물 전체가 좌우로 크게 흔들렸다."
+    },
+    {
+      "type": "vn",
+      "speaker": "미나",
+      "characters": [{ "id": "mina", "expression": "panic", "slot": "center" }],
+      "text": "정신 차려! 3층 천장 스프링클러가 터졌어… 비상등 말고는 아무것도 안 보여!"
+    },
+    {
+      "type": "vn",
+      "speaker": "미나",
+      "text": "저쪽 엘리베이터 홀에는 아직 전원이 들어와 있어. 반대편엔 비상계단 문이고— 빨리 정해야 해!"
+    }
+  ]
+}
