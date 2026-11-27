@@ -11,9 +11,17 @@ import {
   type BranchNode,
   type CharacterPlacement,
   type CharacterSlot,
+  type ChoiceLockedMode,
+  type CompareOp,
+  type ConditionNode,
+  type EffectApplyPolicy,
   type EndingNode,
   type GraphNode,
   type PanelLayout,
+  type ParameterCondition,
+  type ParameterEffect,
+  type ParameterOp,
+  type RetryPlayMode,
   type SceneFile,
   type SceneNode,
   type StoryBundle,
@@ -30,7 +38,10 @@ import {
   Layers,
   Volume2,
   Clock,
-  FolderKanban
+  FolderKanban,
+  Zap,
+  RotateCcw,
+  SlidersHorizontal
 } from "lucide-react";
 import {
   VisualAssetPicker,
@@ -61,6 +72,13 @@ const CHARACTER_SLOTS: Array<{ value: CharacterSlot; label: string }> = [
   { value: "center", label: "중앙 (center)" },
   { value: "right", label: "우측 (right)" }
 ];
+const PARAM_OPS: Array<{ value: ParameterOp; label: string }> = [
+  { value: "add", label: "+ 더하기 (add)" },
+  { value: "sub", label: "- 빼기 (sub)" },
+  { value: "mul", label: "× 비율 곱 (mul·버림)" },
+  { value: "set", label: "= 값 설정 (set)" }
+];
+const COMPARE_OPS: CompareOp[] = [">=", ">", "<=", "<", "==", "!="];
 
 export const Inspector: React.FC<InspectorProps> = ({
   bundle,
@@ -79,6 +97,228 @@ export const Inspector: React.FC<InspectorProps> = ({
   const cgIds = Object.keys(bundle.project.assets.cutscenes);
   const audioIds = Object.keys(bundle.project.assets.audio);
   const charIds = Object.keys(bundle.project.assets.characters);
+  const varIds = Object.keys(bundle.project.variables);
+  const sceneRefs = Object.keys(bundle.scenes);
+
+  const renderConditionListEditor = (
+    conditions: ParameterCondition[],
+    onChange: (next: ParameterCondition[]) => void
+  ) => (
+    <div className="ed-cond-list">
+      {conditions.map((cond, cIdx) => (
+        <div key={cIdx} className="ed-cond-row">
+          <select
+            value={cond.variableId}
+            onChange={(e) =>
+              onChange(
+                conditions.map((item, j) =>
+                  j === cIdx ? { ...item, variableId: e.target.value } : item
+                )
+              )
+            }
+          >
+            {varIds.map((vid) => (
+              <option key={vid} value={vid}>
+                {bundle.project.variables[vid]?.label ?? vid} ({vid})
+              </option>
+            ))}
+          </select>
+          <select
+            value={cond.op}
+            onChange={(e) =>
+              onChange(
+                conditions.map((item, j) =>
+                  j === cIdx ? { ...item, op: e.target.value as CompareOp } : item
+                )
+              )
+            }
+          >
+            {COMPARE_OPS.map((op) => (
+              <option key={op} value={op}>
+                {op}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number"
+            step={1}
+            value={cond.value}
+            onChange={(e) =>
+              onChange(
+                conditions.map((item, j) =>
+                  j === cIdx
+                    ? { ...item, value: Math.trunc(Number(e.target.value) || 0) }
+                    : item
+                )
+              )
+            }
+          />
+          <button
+            type="button"
+            className="ed-icon-mini ed-icon-danger"
+            onClick={() => onChange(conditions.filter((_, j) => j !== cIdx))}
+          >
+            <Trash2 size={11} />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="ed-btn ed-btn-xs"
+        onClick={() => {
+          const firstVar = varIds[0];
+          if (!firstVar) {
+            onOpenAssetLibrary({
+              tab: "variables",
+              onAssetCreated: (newVarId) =>
+                onChange([...conditions, { variableId: newVarId, op: ">=", value: 10 }])
+            });
+            return;
+          }
+          onChange([...conditions, { variableId: firstVar, op: ">=", value: 10 }]);
+        }}
+      >
+        <Plus size={11} /> 조건 추가 (AND)
+      </button>
+    </div>
+  );
+
+  const renderEffectsSection = (
+    effects: ParameterEffect[] | undefined,
+    onChange: (next: ParameterEffect[] | undefined) => void
+  ) => {
+    const list = effects ?? [];
+    return (
+      <div className="ed-insp-section">
+        <div className="ed-insp-top-row">
+          <h3 className="ed-insp-heading">
+            <Zap size={13} style={{ verticalAlign: "-2px" }} /> 파라미터 연산 (effects · {list.length})
+          </h3>
+          <button
+            type="button"
+            className="ed-btn ed-btn-xs"
+            onClick={() => onOpenAssetLibrary({ tab: "variables" })}
+          >
+            <SlidersHorizontal size={11} /> 파라미터 관리
+          </button>
+        </div>
+        {list.length > 0 && (
+          <div className="ed-effects-list">
+            {list.map((eff, eIdx) => (
+              <div key={eIdx} className="ed-subcard ed-effect-card">
+                <div className="ed-effect-row-top">
+                  <select
+                    value={eff.variableId}
+                    onChange={(e) =>
+                      onChange(
+                        list.map((item, j) =>
+                          j === eIdx ? { ...item, variableId: e.target.value } : item
+                        )
+                      )
+                    }
+                  >
+                    {varIds.map((vid) => (
+                      <option key={vid} value={vid}>
+                        {bundle.project.variables[vid]?.label ?? vid} ({vid})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="ed-icon-mini ed-icon-danger"
+                    onClick={() => {
+                      const next = list.filter((_, j) => j !== eIdx);
+                      onChange(next.length > 0 ? next : undefined);
+                    }}
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                </div>
+                <div className="ed-effect-row-bottom">
+                  <select
+                    value={eff.op}
+                    onChange={(e) =>
+                      onChange(
+                        list.map((item, j) =>
+                          j === eIdx
+                            ? { ...item, op: e.target.value as ParameterOp }
+                            : item
+                        )
+                      )
+                    }
+                  >
+                    {PARAM_OPS.map((op) => (
+                      <option key={op.value} value={op.value}>
+                        {op.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    step={eff.op === "mul" ? 0.1 : 1}
+                    value={eff.value}
+                    onChange={(e) => {
+                      const num = Number(e.target.value);
+                      if (Number.isNaN(num)) return;
+                      onChange(
+                        list.map((item, j) =>
+                          j === eIdx
+                            ? { ...item, value: eff.op === "mul" ? num : Math.trunc(num) }
+                            : item
+                        )
+                      );
+                    }}
+                  />
+                  <select
+                    value={eff.applyPolicy ?? "always"}
+                    onChange={(e) =>
+                      onChange(
+                        list.map((item, j) =>
+                          j === eIdx
+                            ? {
+                                ...item,
+                                applyPolicy: e.target.value as EffectApplyPolicy
+                              }
+                            : item
+                        )
+                      )
+                    }
+                  >
+                    <option value="always">매 진입</option>
+                    <option value="once_per_run">런당 1회</option>
+                  </select>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        <button
+          type="button"
+          className="ed-btn ed-btn-xs ed-btn-full"
+          onClick={() => {
+            const firstVar = varIds[0];
+            if (!firstVar) {
+              onOpenAssetLibrary({
+                tab: "variables",
+                onAssetCreated: (newVarId) =>
+                  onChange([
+                    ...list,
+                    { variableId: newVarId, op: "add", value: 10, applyPolicy: "always" }
+                  ])
+              });
+              return;
+            }
+            onChange([
+              ...list,
+              { variableId: firstVar, op: "add", value: 10, applyPolicy: "always" }
+            ]);
+          }}
+        >
+          <Plus size={12} /> 파라미터 연산 추가
+        </button>
+      </div>
+    );
+  };
 
   const bgOptions: VisualAssetOption[] = useMemo(
     () =>
@@ -624,6 +864,169 @@ export const Inspector: React.FC<InspectorProps> = ({
         )}
       </div>
 
+      {/* Node-level Parameter Effects (all node types) */}
+      {renderEffectsSection(selectedNode.effects, (nextEffects) =>
+        updateNode((n) => ({ ...n, effects: nextEffects }))
+      )}
+
+      {/* Condition Node Inspector */}
+      {selectedNode.type === "condition" && (
+        <div className="ed-insp-section">
+          <h3 className="ed-insp-heading">자동 조건 분기 (IF / ELSE IF / ELSE)</h3>
+          <div className="ed-choice-editor-list">
+            {selectedNode.rules.map((rule, rIdx) => (
+              <div key={rule.id} className="ed-subcard">
+                <div className="ed-subcard-row">
+                  <span className="ed-chip">
+                    {rIdx === 0 ? "IF" : `ELSE IF #${rIdx}`}
+                  </span>
+                  <div className="ed-beat-controls">
+                    <button
+                      type="button"
+                      className="ed-icon-mini"
+                      disabled={rIdx === 0}
+                      onClick={() =>
+                        updateNode((n) => {
+                          const c = n as ConditionNode;
+                          const next = [...c.rules];
+                          const [item] = next.splice(rIdx, 1);
+                          next.splice(rIdx - 1, 0, item!);
+                          return { ...c, rules: next };
+                        })
+                      }
+                    >
+                      <ArrowUp size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      className="ed-icon-mini"
+                      disabled={rIdx === selectedNode.rules.length - 1}
+                      onClick={() =>
+                        updateNode((n) => {
+                          const c = n as ConditionNode;
+                          const next = [...c.rules];
+                          const [item] = next.splice(rIdx, 1);
+                          next.splice(rIdx + 1, 0, item!);
+                          return { ...c, rules: next };
+                        })
+                      }
+                    >
+                      <ArrowDown size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      className="ed-icon-mini ed-icon-danger"
+                      onClick={() =>
+                        updateNode((n) => ({
+                          ...(n as ConditionNode),
+                          rules: (n as ConditionNode).rules.filter(
+                            (item) => item.id !== rule.id
+                          )
+                        }))
+                      }
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={rule.label ?? ""}
+                  placeholder="룰 설명 (예: 행운 10 이상 → 지름길)"
+                  onChange={(e) =>
+                    updateNode((n) => ({
+                      ...(n as ConditionNode),
+                      rules: (n as ConditionNode).rules.map((item) =>
+                        item.id === rule.id
+                          ? { ...item, label: e.target.value || undefined }
+                          : item
+                      )
+                    }))
+                  }
+                />
+                {renderConditionListEditor(rule.conditions, (nextConds) =>
+                  updateNode((n) => ({
+                    ...(n as ConditionNode),
+                    rules: (n as ConditionNode).rules.map((item) =>
+                      item.id === rule.id ? { ...item, conditions: nextConds } : item
+                    )
+                  }))
+                )}
+                <select
+                  value={rule.targetNodeId}
+                  onChange={(e) =>
+                    updateNode((n) => ({
+                      ...(n as ConditionNode),
+                      rules: (n as ConditionNode).rules.map((item) =>
+                        item.id === rule.id
+                          ? { ...item, targetNodeId: e.target.value }
+                          : item
+                      )
+                    }))
+                  }
+                >
+                  {bundle.graph.nodes
+                    .filter((n) => n.id !== selectedNode.id)
+                    .map((n) => (
+                      <option key={n.id} value={n.id}>
+                        → {n.title} ({n.id})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="ed-btn ed-btn-full"
+              onClick={() => {
+                const defaultTarget =
+                  bundle.graph.nodes.find((n) => n.id !== selectedNode.id)?.id ??
+                  selectedNode.id;
+                const firstVar = varIds[0];
+                const newRuleId = `r_${Date.now().toString(36).slice(-4)}`;
+                updateNode((n) => ({
+                  ...(n as ConditionNode),
+                  rules: [
+                    ...(n as ConditionNode).rules,
+                    {
+                      id: newRuleId,
+                      label: "새 조건 룰",
+                      conditions: firstVar
+                        ? [{ variableId: firstVar, op: ">=", value: 10 }]
+                        : [],
+                      targetNodeId: defaultTarget
+                    }
+                  ]
+                }));
+              }}
+            >
+              <Plus size={13} /> 조건 룰 추가 (출력 포트 자동 생성)
+            </button>
+          </div>
+
+          <label className="ed-field">
+            <span>ELSE — 기본 경로 (필수)</span>
+            <select
+              value={selectedNode.defaultTargetNodeId}
+              onChange={(e) =>
+                updateNode((n) => ({
+                  ...(n as ConditionNode),
+                  defaultTargetNodeId: e.target.value
+                }))
+              }
+            >
+              {bundle.graph.nodes
+                .filter((n) => n.id !== selectedNode.id)
+                .map((n) => (
+                  <option key={n.id} value={n.id}>
+                    → {n.title} ({n.id})
+                  </option>
+                ))}
+            </select>
+          </label>
+        </div>
+      )}
+
       {/* Branch Inspector */}
       {selectedNode.type === "branch" && (
         <>
@@ -696,6 +1099,69 @@ export const Inspector: React.FC<InspectorProps> = ({
                         </option>
                       ))}
                   </select>
+
+                  {/* v0.2 Conditional Choice Exposure */}
+                  <div className="ed-choice-cond-box">
+                    <span className="ed-field-label">
+                      노출 조건 ({choice.conditions?.length ?? 0}개 · 비우면 항상 표시)
+                    </span>
+                    {renderConditionListEditor(choice.conditions ?? [], (nextConds) =>
+                      updateNode((n) => ({
+                        ...(n as BranchNode),
+                        choices: (n as BranchNode).choices.map((c) =>
+                          c.id === choice.id
+                            ? {
+                                ...c,
+                                conditions: nextConds.length > 0 ? nextConds : undefined
+                              }
+                            : c
+                        )
+                      }))
+                    )}
+                    {choice.conditions && choice.conditions.length > 0 && (
+                      <div className="ed-grid-2">
+                        <select
+                          value={choice.whenLocked ?? "hide"}
+                          onChange={(e) =>
+                            updateNode((n) => ({
+                              ...(n as BranchNode),
+                              choices: (n as BranchNode).choices.map((c) =>
+                                c.id === choice.id
+                                  ? {
+                                      ...c,
+                                      whenLocked: e.target.value as ChoiceLockedMode
+                                    }
+                                  : c
+                              )
+                            }))
+                          }
+                        >
+                          <option value="hide">미충족 시 숨기기 (hide)</option>
+                          <option value="show_locked">잠금 표시 (show_locked)</option>
+                        </select>
+                        {(choice.whenLocked ?? "hide") === "show_locked" && (
+                          <input
+                            type="text"
+                            value={choice.lockedHint ?? ""}
+                            placeholder="잠금 힌트 (예: 행운 10 필요)"
+                            onChange={(e) =>
+                              updateNode((n) => ({
+                                ...(n as BranchNode),
+                                choices: (n as BranchNode).choices.map((c) =>
+                                  c.id === choice.id
+                                    ? {
+                                        ...c,
+                                        lockedHint: e.target.value || undefined
+                                      }
+                                    : c
+                                )
+                              }))
+                            }
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))}
               <button
@@ -718,6 +1184,139 @@ export const Inspector: React.FC<InspectorProps> = ({
                 <Plus size={13} /> 선택지 추가 (출력 포트 자동 생성)
               </button>
             </div>
+          </div>
+
+          {/* v0.2 Retry-Only Cutscene (Deja-Vu) */}
+          <div className="ed-insp-section">
+            <h3 className="ed-insp-heading">
+              <RotateCcw size={13} style={{ verticalAlign: "-2px" }} /> 재시도 전용 컷신 (Deja-Vu)
+            </h3>
+            <p className="ed-help-text">
+              Game Over 후 [직전 분기점으로 돌아가기]로 복귀할 때만 재생되는 컷신입니다.
+            </p>
+            <div className="ed-grid-2">
+              <label className="ed-field-sm">
+                <span>재시도 컷신 씬</span>
+                <select
+                  value={selectedNode.onRetryFromGameOver?.sceneRef ?? ""}
+                  onChange={(e) => {
+                    const ref = e.target.value;
+                    updateNode((n) => ({
+                      ...(n as BranchNode),
+                      onRetryFromGameOver: ref
+                        ? {
+                            sceneRef: ref,
+                            playMode:
+                              (n as BranchNode).onRetryFromGameOver?.playMode ?? "once"
+                          }
+                        : undefined
+                    }));
+                  }}
+                >
+                  <option value="">(사용 안 함)</option>
+                  {sceneRefs.map((ref) => (
+                    <option key={ref} value={ref}>
+                      {ref}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="ed-field-sm">
+                <span>재생 빈도</span>
+                <select
+                  disabled={!selectedNode.onRetryFromGameOver}
+                  value={selectedNode.onRetryFromGameOver?.playMode ?? "once"}
+                  onChange={(e) =>
+                    updateNode((n) => {
+                      const b = n as BranchNode;
+                      if (!b.onRetryFromGameOver) return b;
+                      return {
+                        ...b,
+                        onRetryFromGameOver: {
+                          ...b.onRetryFromGameOver,
+                          playMode: e.target.value as RetryPlayMode
+                        }
+                      };
+                    })
+                  }
+                >
+                  <option value="once">최초 1회만 (once)</option>
+                  <option value="always">매번 재생 (always)</option>
+                </select>
+              </label>
+            </div>
+            {!selectedNode.onRetryFromGameOver && (
+              <button
+                type="button"
+                className="ed-btn ed-btn-xs ed-btn-full"
+                onClick={() => {
+                  const sceneId = `retry_${selectedNode.id}`;
+                  const sceneRef = `scenes/${sceneId}.json`;
+                  onUpdateBundle((prev) => ({
+                    ...prev,
+                    scenes: prev.scenes[sceneRef]
+                      ? prev.scenes
+                      : {
+                          ...prev.scenes,
+                          [sceneRef]: {
+                            schemaVersion: "0.2.0",
+                            id: sceneId,
+                            beats: [
+                              {
+                                type: "vn",
+                                speaker: null,
+                                text: "어… 방금 정말 위험했던 것 같은데?"
+                              }
+                            ]
+                          }
+                        },
+                    graph: {
+                      ...prev.graph,
+                      nodes: prev.graph.nodes.map((n) =>
+                        n.id === selectedNode.id
+                          ? {
+                              ...(n as BranchNode),
+                              onRetryFromGameOver: { sceneRef, playMode: "once" }
+                            }
+                          : n
+                      )
+                    }
+                  }));
+                }}
+              >
+                <Plus size={12} /> 재시도 전용 컷신 씬 즉시 생성
+              </button>
+            )}
+            {selectedNode.onRetryFromGameOver &&
+              bundle.scenes[selectedNode.onRetryFromGameOver.sceneRef] && (
+                <div className="ed-retry-inline-edit">
+                  <span className="ed-field-label">
+                    첫 번째 대사 빠른 편집 ({selectedNode.onRetryFromGameOver.sceneRef})
+                  </span>
+                  {(() => {
+                    const retryRef = selectedNode.onRetryFromGameOver!.sceneRef;
+                    const retryScene = bundle.scenes[retryRef]!;
+                    const firstBeat = retryScene.beats[0];
+                    if (!firstBeat || firstBeat.type !== "vn") return null;
+                    return (
+                      <textarea
+                        rows={2}
+                        value={firstBeat.text}
+                        onChange={(e) =>
+                          updateScene(retryRef, (s) => ({
+                            ...s,
+                            beats: s.beats.map((b, i) =>
+                              i === 0 && b.type === "vn"
+                                ? { ...b, text: e.target.value }
+                                : b
+                            )
+                          }))
+                        }
+                      />
+                    );
+                  })()}
+                </div>
+              )}
           </div>
 
           <div className="ed-insp-section">

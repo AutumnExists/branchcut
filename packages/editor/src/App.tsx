@@ -13,9 +13,11 @@ import {
   type OnNodeDrag
 } from "@xyflow/react";
 import {
+  detectBackEdgeIds,
   MemoryStorageAdapter,
   validateBundle,
   type BranchNode,
+  type ConditionNode,
   type GraphNode,
   type SceneNode
 } from "@branchcut/core";
@@ -145,9 +147,10 @@ export const App: React.FC = () => {
       Object.keys(a.characters).length +
       Object.keys(a.backgrounds).length +
       Object.keys(a.cutscenes).length +
-      Object.keys(a.audio).length
+      Object.keys(a.audio).length +
+      Object.keys(bundle.project.variables).length
     );
-  }, [bundle.project.assets]);
+  }, [bundle.project.assets, bundle.project.variables]);
 
   const issueCountsByNode = useMemo(() => {
     const map = new Map<string, { errors: number; warnings: number }>();
@@ -165,7 +168,9 @@ export const App: React.FC = () => {
     return bundle.graph.nodes.map((node, index) => {
       const counts = issueCountsByNode.get(node.id) ?? { errors: 0, warnings: 0 };
       const beatCount =
-        node.type !== "branch" ? bundle.scenes[node.sceneRef]?.beats.length : undefined;
+        node.type === "scene" || node.type === "ending"
+          ? bundle.scenes[node.sceneRef]?.beats.length
+          : undefined;
       return {
         id: node.id,
         type: "storyNode",
@@ -185,34 +190,98 @@ export const App: React.FC = () => {
   const rfEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
     const existingIds = new Set(bundle.graph.nodes.map((n) => n.id));
+    const backEdges = detectBackEdgeIds(bundle.graph);
+
+    const makeEdge = (
+      id: string,
+      source: string,
+      sourceHandle: string,
+      target: string,
+      color: string,
+      baseLabel?: string
+    ): Edge => {
+      const isBack = backEdges.has(id);
+      const stroke = isBack ? "#ec4899" : color;
+      return {
+        id,
+        source,
+        sourceHandle,
+        target,
+        type: isBack ? "default" : "smoothstep",
+        animated: isBack,
+        label: isBack ? (baseLabel ? `↺ ${baseLabel}` : "↺ 루프") : baseLabel,
+        labelStyle: {
+          fill: isBack ? "#fbcfe8" : "#cbd5e1",
+          fontSize: 10,
+          fontWeight: 700
+        },
+        labelBgStyle: {
+          fill: isBack ? "rgba(131, 24, 67, 0.85)" : "rgba(15, 23, 42, 0.85)",
+          rx: 4
+        },
+        style: {
+          stroke,
+          strokeWidth: isBack ? 2.4 : 2,
+          strokeDasharray: isBack ? "6 4" : undefined
+        },
+        markerEnd: { type: MarkerType.ArrowClosed, color: stroke }
+      };
+    };
+
     for (const node of bundle.graph.nodes) {
       if (node.type === "scene" && existingIds.has(node.nextNodeId)) {
-        edges.push({
-          id: `${node.id}->${node.nextNodeId}`,
-          source: node.id,
-          sourceHandle: "next",
-          target: node.nextNodeId,
-          type: "smoothstep",
-          style: { stroke: "#60a5fa", strokeWidth: 2 },
-          markerEnd: { type: MarkerType.ArrowClosed, color: "#60a5fa" }
-        });
+        edges.push(
+          makeEdge(
+            `${node.id}->${node.nextNodeId}`,
+            node.id,
+            "next",
+            node.nextNodeId,
+            "#60a5fa"
+          )
+        );
       } else if (node.type === "branch") {
         for (const c of node.choices) {
           if (!existingIds.has(c.targetNodeId)) continue;
-          edges.push({
-            id: `${node.id}:${c.id}->${c.targetNodeId}`,
-            source: node.id,
-            sourceHandle: c.id,
-            target: c.targetNodeId,
-            type: "smoothstep",
-            style: { stroke: "#f59e0b", strokeWidth: 2 },
-            markerEnd: { type: MarkerType.ArrowClosed, color: "#f59e0b" }
-          });
+          edges.push(
+            makeEdge(
+              `${node.id}:${c.id}->${c.targetNodeId}`,
+              node.id,
+              c.id,
+              c.targetNodeId,
+              "#f59e0b"
+            )
+          );
+        }
+      } else if (node.type === "condition") {
+        for (const r of node.rules) {
+          if (!existingIds.has(r.targetNodeId)) continue;
+          edges.push(
+            makeEdge(
+              `${node.id}:${r.id}->${r.targetNodeId}`,
+              node.id,
+              r.id,
+              r.targetNodeId,
+              "#a855f7",
+              r.label || "IF"
+            )
+          );
+        }
+        if (existingIds.has(node.defaultTargetNodeId)) {
+          edges.push(
+            makeEdge(
+              `${node.id}:default->${node.defaultTargetNodeId}`,
+              node.id,
+              "default",
+              node.defaultTargetNodeId,
+              "#38bdf8",
+              "Else"
+            )
+          );
         }
       }
     }
     return edges;
-  }, [bundle.graph.nodes]);
+  }, [bundle.graph]);
 
   const handleConnect = useCallback(
     (conn: Connection) => {
@@ -231,6 +300,18 @@ export const App: React.FC = () => {
                 ...(n as BranchNode),
                 choices: (n as BranchNode).choices.map((c) =>
                   c.id === conn.sourceHandle ? { ...c, targetNodeId: conn.target! } : c
+                )
+              };
+            }
+            if (n.type === "condition" && conn.sourceHandle) {
+              const condNode = n as ConditionNode;
+              if (conn.sourceHandle === "default") {
+                return { ...condNode, defaultTargetNodeId: conn.target! };
+              }
+              return {
+                ...condNode,
+                rules: condNode.rules.map((r) =>
+                  r.id === conn.sourceHandle ? { ...r, targetNodeId: conn.target! } : r
                 )
               };
             }
@@ -285,13 +366,15 @@ export const App: React.FC = () => {
   );
 
   const handleAddNode = useCallback(
-    (kind: "scene" | "branch" | "game_over" | "ending") => {
+    (kind: "scene" | "branch" | "condition" | "game_over" | "ending") => {
       const suffix = Date.now().toString(36).slice(-4);
       const id =
         kind === "scene"
           ? `scene_${suffix}`
           : kind === "branch"
           ? `branch_${suffix}`
+          : kind === "condition"
+          ? `cond_${suffix}`
           : kind === "game_over"
           ? `trap_${suffix}`
           : `ending_${suffix}`;
@@ -309,7 +392,7 @@ export const App: React.FC = () => {
         if (kind === "scene") {
           const sceneRef = `scenes/${id}.json`;
           scenes[sceneRef] = {
-            schemaVersion: "0.1.0",
+            schemaVersion: "0.2.0",
             id,
             beats: [{ type: "vn", speaker: null, text: "새 씬 대사를 입력하세요." }]
           };
@@ -336,10 +419,29 @@ export const App: React.FC = () => {
             ],
             position: pos
           };
+        } else if (kind === "condition") {
+          const firstVar = Object.keys(prev.project.variables)[0];
+          newNode = {
+            id,
+            type: "condition",
+            title: "자동 조건 분기",
+            rules: firstVar
+              ? [
+                  {
+                    id: `r_${suffix}_1`,
+                    label: `${prev.project.variables[firstVar]?.label ?? firstVar} >= 10`,
+                    conditions: [{ variableId: firstVar, op: ">=", value: 10 }],
+                    targetNodeId: prev.graph.startNodeId
+                  }
+                ]
+              : [],
+            defaultTargetNodeId: prev.graph.startNodeId,
+            position: pos
+          };
         } else {
           const sceneRef = `scenes/${id}.json`;
           scenes[sceneRef] = {
-            schemaVersion: "0.1.0",
+            schemaVersion: "0.2.0",
             id,
             beats: [
               {
@@ -552,6 +654,7 @@ export const App: React.FC = () => {
               nodeColor={(n) => {
                 const d = n.data as StoryNodeData;
                 if (d.node.type === "branch") return "#f59e0b";
+                if (d.node.type === "condition") return "#a855f7";
                 if (d.node.type === "ending") {
                   return d.node.endingType === "game_over" ? "#ef4444" : "#10b981";
                 }
@@ -609,6 +712,7 @@ export const App: React.FC = () => {
               bundle={bundle}
               initialNodeId={previewConfig.initialNodeId}
               ignoreUnlockGate={Boolean(previewConfig.initialNodeId)}
+              showDebugHud={true}
               resolveAssetUrl={resolveAssetUrl}
               storage={previewStorage}
               onClose={() => setPreviewConfig((p) => ({ ...p, open: false }))}

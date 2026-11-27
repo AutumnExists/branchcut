@@ -818,3 +818,150 @@
 .bc-trans-flash { animation: bcFlash 0.42s ease-out; }
 .bc-trans-shake { animation: bcShake 0.42s ease-in-out; }
 .bc-trans-wipe_left { animation: bcWipeLeft 0.38s ease-out; }
+
+
+/* v0.2 Debug HUD, Locked Choices & Condition Node in Flowchart */
+.bc-hud-chip-dejavu {
+  background: rgba(168, 85, 247, 0.24);
+  color: #e9d5ff;
+}
+
+.bc-hud-btn-debug-on {
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #bae6fd;
+}
+
+.bc-debug-hud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  background: rgba(9, 14, 28, 0.96);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+  z-index: 19;
+  flex-wrap: wrap;
+}
+
+.bc-debug-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+}
+
+.bc-debug-empty {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.bc-debug-items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bc-debug-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 12px;
+}
+
+.bc-debug-var-name {
+  font-weight: 700;
+  color: #e2e8f0;
+  margin-right: 3px;
+}
+
+.bc-debug-step {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bc-debug-step:hover {
+  background: #334155;
+}
+
+.bc-debug-input {
+  width: 52px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: #090d16;
+  color: #f8fafc;
+  font-family: monospace;
+  font-size: 12px;
+  text-align: center;
+}
+
+.bc-debug-delta {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.bc-delta-pos {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.bc-delta-neg {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5;
+}
+
+.bc-choice-locked {
+  opacity: 0.56;
+  cursor: not-allowed;
+  border-style: dashed;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.bc-choice-locked:hover {
+  transform: none;
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.85);
+}
+
+.bc-choice-locked-hint {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fbbf24;
+}
+
+.bc-choice-locked-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.bc-debug-fallback-warn {
+  margin-bottom: 12px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 12px;
+}
+
+.bc-fc-node-condition {
+  border-color: #a855f7;
+  background: #1d1430;
+}

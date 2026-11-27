@@ -38,9 +38,9 @@ export interface FlowchartProjection {
 }
 
 /**
- * Projects `graph.json` into the spoiler-safe In-Game Flowchart view per spec §4.2:
+ * Projects `graph.json` into the spoiler-safe In-Game Flowchart view:
  * - Visited nodes: full details; `branch` nodes and `startNodeId` are jumpable.
- * - Unvisited nodes directly adjacent to a visited `branch` node: shown as `???` silhouettes.
+ * - Unvisited nodes directly adjacent to a visited `branch` or `condition` node: `???` silhouettes.
  * - Deeper unvisited nodes beyond `???`: completely hidden (omitted).
  */
 export function projectFlowchart(
@@ -56,7 +56,6 @@ export function projectFlowchart(
     nodeMap.set(node.id, node);
   }
 
-  // Discover nodes directly connected to a visited branch node (1-hop frontier)
   const maskedSet = new Set<string>();
   for (const node of bundle.graph.nodes) {
     if (!visitedSet.has(node.id)) continue;
@@ -64,6 +63,16 @@ export function projectFlowchart(
       for (const choice of node.choices) {
         if (!visitedSet.has(choice.targetNodeId) && nodeMap.has(choice.targetNodeId)) {
           maskedSet.add(choice.targetNodeId);
+        }
+      }
+    } else if (node.type === "condition") {
+      const targets = [
+        ...node.rules.map((r) => r.targetNodeId),
+        node.defaultTargetNodeId
+      ];
+      for (const targetId of targets) {
+        if (!visitedSet.has(targetId) && nodeMap.has(targetId)) {
+          maskedSet.add(targetId);
         }
       }
     }
@@ -131,6 +140,32 @@ export function projectFlowchart(
           choiceId: choice.id,
           taken,
           targetMasked
+        });
+      }
+    } else if (node.type === "condition") {
+      for (const rule of node.rules) {
+        const targetVisited = visitedSet.has(rule.targetNodeId);
+        const targetMasked = maskedSet.has(rule.targetNodeId);
+        if (!targetVisited && !targetMasked) continue;
+        edges.push({
+          id: `${node.id}:${rule.id}->${rule.targetNodeId}`,
+          source: node.id,
+          target: rule.targetNodeId,
+          label: targetVisited ? rule.label : "???",
+          taken: targetVisited,
+          targetMasked
+        });
+      }
+      const defVisited = visitedSet.has(node.defaultTargetNodeId);
+      const defMasked = maskedSet.has(node.defaultTargetNodeId);
+      if (defVisited || defMasked) {
+        edges.push({
+          id: `${node.id}:default->${node.defaultTargetNodeId}`,
+          source: node.id,
+          target: node.defaultTargetNodeId,
+          label: defVisited ? "Else" : "???",
+          taken: defVisited,
+          targetMasked: defMasked
         });
       }
     }

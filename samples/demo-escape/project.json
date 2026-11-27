@@ -1,7 +1,7 @@
 {
-  "schemaVersion": "0.1.0",
+  "schemaVersion": "0.2.0",
   "id": "demo-escape-3f",
-  "title": "03:17 — 3층 비상등 (BranchCut v0.1 Demo)",
+  "title": "03:17 — 3층 비상등 (BranchCut v0.2 Demo)",
   "locale": "ko-KR",
   "rewind": {
     "allowGameOverRetry": true,
@@ -63,5 +63,24 @@
       "sfx_chime": { "src": ["synth:chime"], "label": "시계 차임", "kind": "sfx" }
     }
   },
-  "variables": {}
+  "variables": {
+    "luck": {
+      "label": "행운",
+      "type": "int",
+      "defaultValue": 5,
+      "min": 0,
+      "max": 100,
+      "scope": "run",
+      "description": "위기 상황에서 단서와 숨겨진 선택지를 발견하는 정도"
+    },
+    "health": {
+      "label": "체력",
+      "type": "int",
+      "defaultValue": 80,
+      "min": 0,
+      "max": 100,
+      "scope": "run",
+      "description": "연기와 충격을 버텨내는 생존 체력"
+    }
+  }
 }

@@ -3,6 +3,8 @@ import {
   EXPRESSION_PRESETS,
   findAssetUsages,
   findUnusedAssets,
+  findUnusedVariables,
+  findVariableUsages,
   getAudioAssetKind,
   getAudioAssetLabel,
   getAudioAssetSources,
@@ -13,12 +15,15 @@ import {
   getImageAssetTags,
   matchExpressionPresetFromFilename,
   removeAssetSafe,
+  removeVariableSafe,
   renameAssetId,
+  renameVariableId,
   sanitizeAssetSlug,
   type AssetTarget,
   type AudioKind,
   type CharacterAsset,
-  type StoryBundle
+  type StoryBundle,
+  type VariableDefinition
 } from "@branchcut/core";
 import { StoryAudioEngine } from "@branchcut/player";
 import {
@@ -31,6 +36,7 @@ import {
   Play,
   Plus,
   Search,
+  SlidersHorizontal,
   Square,
   Tag,
   Trash2,
@@ -40,7 +46,12 @@ import {
 } from "lucide-react";
 import { LARGE_ASSET_BYTES } from "../assetBlobStore.js";
 
-export type AssetLibraryTab = "characters" | "backgrounds" | "cutscenes" | "audio";
+export type AssetLibraryTab =
+  | "characters"
+  | "backgrounds"
+  | "cutscenes"
+  | "audio"
+  | "variables";
 
 export interface AssetLibraryOpenRequest {
   tab: AssetLibraryTab;
@@ -111,16 +122,16 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
       : charIds[0] ?? null
   );
 
-  // Safe delete confirmation state
+  // Safe delete confirmation state (supports assets + variables)
   const [pendingDelete, setPendingDelete] = useState<{
-    target: AssetTarget;
+    target: AssetTarget | { kind: "variable"; id: string };
     title: string;
     usageNodes: Array<{ nodeId: string; nodeTitle: string }>;
   } | null>(null);
 
-  // Rename inline prompt state
+  // Rename inline prompt state (supports assets + variables)
   const [renaming, setRenaming] = useState<{
-    target: AssetTarget;
+    target: AssetTarget | { kind: "variable"; id: string };
     draftId: string;
   } | null>(null);
 
@@ -138,6 +149,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   }, [resolveAssetUrl]);
 
   const unusedReport = useMemo(() => findUnusedAssets(bundle), [bundle]);
+  const unusedVars = useMemo(() => findUnusedVariables(bundle), [bundle]);
 
   const bgAllTags = useMemo(() => {
     const set = new Set<string>();
@@ -183,6 +195,12 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   const confirmSafeDelete = () => {
     if (!pendingDelete) return;
     const { target, title } = pendingDelete;
+    if (target.kind === "variable") {
+      onUpdateBundle((prev) => removeVariableSafe(prev, target.id));
+      onNotify(`파라미터 '${title}'의 연산/조건 참조를 정리하고 안전하게 삭제했습니다.`);
+      setPendingDelete(null);
+      return;
+    }
     onUpdateBundle((prev) => removeAssetSafe(prev, target));
     if (target.kind === "character" && selectedCharId === target.id) {
       const nextIds = Object.keys(bundle.project.assets.characters).filter(
@@ -200,6 +218,21 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
 
   const commitRename = () => {
     if (!renaming) return;
+    if (renaming.target.kind === "variable") {
+      const res = renameVariableId(bundle, renaming.target.id, renaming.draftId);
+      if (res.error) {
+        onNotify(res.error);
+        return;
+      }
+      if (res.renamed) {
+        onUpdateBundle(() => res.bundle);
+        onNotify(
+          `파라미터 ID를 '${sanitizeAssetSlug(renaming.draftId)}'로 일괄 치환했습니다.`
+        );
+      }
+      setRenaming(null);
+      return;
+    }
     const res = renameAssetId(bundle, renaming.target, renaming.draftId);
     if (res.error) {
       onNotify(res.error);
@@ -213,6 +246,59 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
       onNotify(`ID를 '${sanitizeAssetSlug(renaming.draftId)}'로 일괄 치환했습니다.`);
     }
     setRenaming(null);
+  };
+
+  const handleCreateVariable = () => {
+    const label = window.prompt("새 정수형 히든 파라미터의 한글 이름을 입력하세요 (예: 행운, 경계도):");
+    if (!label || !label.trim()) return;
+    const idInput = window.prompt("영문 ID를 입력하세요 (예: luck, alert):", "");
+    const rawId = idInput?.trim()
+      ? sanitizeAssetSlug(idInput)
+      : `var_${Date.now().toString(36).slice(-4)}`;
+    if (bundle.project.variables[rawId]) {
+      onNotify(`파라미터 ID '${rawId}'가 이미 존재합니다.`);
+      return;
+    }
+    const def: VariableDefinition = {
+      label: label.trim(),
+      type: "int",
+      defaultValue: 0,
+      scope: "run"
+    };
+    onUpdateBundle((prev) => ({
+      ...prev,
+      project: {
+        ...prev.project,
+        variables: {
+          ...prev.project.variables,
+          [rawId]: def
+        }
+      }
+    }));
+    onAssetCreated?.(rawId);
+    onNotify(`정수형 파라미터 '${label.trim()} (${rawId})'를 등록했습니다.`);
+  };
+
+  const requestDeleteVariable = (varId: string, label: string) => {
+    const usages = findVariableUsages(bundle, varId);
+    const distinct: Array<{ nodeId: string; nodeTitle: string }> = [];
+    const seen = new Set<string>();
+    for (const u of usages) {
+      if (!seen.has(u.nodeId)) {
+        seen.add(u.nodeId);
+        distinct.push({ nodeId: u.nodeId, nodeTitle: u.nodeTitle });
+      }
+    }
+    if (distinct.length === 0) {
+      onUpdateBundle((prev) => removeVariableSafe(prev, varId));
+      onNotify(`파라미터 '${label}'를 삭제했습니다.`);
+      return;
+    }
+    setPendingDelete({
+      target: { kind: "variable", id: varId },
+      title: `${label} (${varId})`,
+      usageNodes: distinct
+    });
   };
 
   // ---------- Character Actions ----------
@@ -530,6 +616,18 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     );
   });
 
+  const varIds = Object.keys(bundle.project.variables);
+  const filteredVarIds = varIds.filter((id) => {
+    const def = bundle.project.variables[id]!;
+    if (unusedOnly && !unusedVars.has(id)) return false;
+    if (!q) return true;
+    return (
+      id.toLowerCase().includes(q) ||
+      def.label.toLowerCase().includes(q) ||
+      (def.description ?? "").toLowerCase().includes(q)
+    );
+  });
+
   const renderUsagePill = (target: AssetTarget) => {
     const usages = findAssetUsages(bundle, target);
     const distinctNodes = getDistinctUsageNodes(usages);
@@ -633,6 +731,13 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
               onClick={() => setTab("audio")}
             >
               <Music size={14} /> 오디오 ({Object.keys(bundle.project.assets.audio).length})
+            </button>
+            <button
+              type="button"
+              className={`ed-lib-tab ${tab === "variables" ? "ed-lib-tab-active" : ""}`}
+              onClick={() => setTab("variables")}
+            >
+              <SlidersHorizontal size={14} /> 파라미터 ({varIds.length})
             </button>
           </div>
 
@@ -1426,6 +1531,173 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {/* TAB 5: INTEGER HIDDEN PARAMETERS (v0.2) */}
+          {tab === "variables" && (
+            <div className="ed-asset-grid-page">
+              <div className="ed-asset-page-bar">
+                <span className="ed-help-text">
+                  모든 히든 파라미터는 <strong>정수형(int)</strong>으로 고정되며, 비율 곱셈(mul) 시 소수점은{" "}
+                  <strong>무조건 버림(Math.trunc)</strong> 처리됩니다.
+                </span>
+                <button
+                  type="button"
+                  className="ed-btn ed-btn-primary"
+                  onClick={handleCreateVariable}
+                >
+                  <Plus size={14} /> 새 파라미터 추가
+                </button>
+              </div>
+
+              {filteredVarIds.length === 0 ? (
+                <div className="ed-lib-empty">
+                  등록된 히든 파라미터가 없습니다. `+ 새 파라미터 추가`를 눌러 시작하세요.
+                </div>
+              ) : (
+                <div className="ed-var-grid">
+                  {filteredVarIds.map((id) => {
+                    const def = bundle.project.variables[id]!;
+                    const usages = findVariableUsages(bundle, id);
+                    const distinctNodes = new Map<string, string>();
+                    for (const u of usages) distinctNodes.set(u.nodeId, u.nodeTitle);
+                    const patchVar = (patch: Partial<VariableDefinition>) =>
+                      onUpdateBundle((prev) => ({
+                        ...prev,
+                        project: {
+                          ...prev.project,
+                          variables: {
+                            ...prev.project.variables,
+                            [id]: { ...prev.project.variables[id]!, ...patch }
+                          }
+                        }
+                      }));
+
+                    return (
+                      <div key={id} className="ed-var-card">
+                        <div className="ed-subcard-row">
+                          <div className="ed-inline-id-row">
+                            <code className="ed-insp-id">{id}</code>
+                            <span className="ed-chip">INT · RUN</span>
+                          </div>
+                          <div className="ed-beat-controls">
+                            {distinctNodes.size === 0 ? (
+                              <span className="ed-usage-pill ed-usage-unused">미사용</span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="ed-usage-pill ed-usage-active"
+                                onClick={() => {
+                                  const firstId = [...distinctNodes.keys()][0]!;
+                                  onJumpToNode(firstId);
+                                  onClose();
+                                }}
+                              >
+                                {distinctNodes.size}개 노드 사용 중
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="ed-icon-mini"
+                              title="ID 변경 (전체 연산/조건 자동 치환)"
+                              onClick={() =>
+                                setRenaming({
+                                  target: { kind: "variable", id },
+                                  draftId: id
+                                })
+                              }
+                            >
+                              <Edit3 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className="ed-icon-mini ed-icon-danger"
+                              title="파라미터 삭제"
+                              onClick={() => requestDeleteVariable(id, def.label)}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="ed-grid-2">
+                          <label className="ed-field-sm">
+                            <span>한글 이름 (label)</span>
+                            <input
+                              type="text"
+                              value={def.label}
+                              onChange={(e) => patchVar({ label: e.target.value })}
+                            />
+                          </label>
+                          <label className="ed-field-sm">
+                            <span>초기값 (정수)</span>
+                            <input
+                              type="number"
+                              step={1}
+                              value={def.defaultValue}
+                              onChange={(e) =>
+                                patchVar({
+                                  defaultValue: Math.trunc(Number(e.target.value) || 0)
+                                })
+                              }
+                            />
+                          </label>
+                        </div>
+
+                        <div className="ed-grid-2">
+                          <label className="ed-field-sm">
+                            <span>최솟값 min (선택)</span>
+                            <input
+                              type="number"
+                              step={1}
+                              placeholder="제한 없음"
+                              value={def.min ?? ""}
+                              onChange={(e) =>
+                                patchVar({
+                                  min:
+                                    e.target.value === ""
+                                      ? undefined
+                                      : Math.trunc(Number(e.target.value))
+                                })
+                              }
+                            />
+                          </label>
+                          <label className="ed-field-sm">
+                            <span>최댓값 max (선택)</span>
+                            <input
+                              type="number"
+                              step={1}
+                              placeholder="제한 없음"
+                              value={def.max ?? ""}
+                              onChange={(e) =>
+                                patchVar({
+                                  max:
+                                    e.target.value === ""
+                                      ? undefined
+                                      : Math.trunc(Number(e.target.value))
+                                })
+                              }
+                            />
+                          </label>
+                        </div>
+
+                        <label className="ed-field-sm">
+                          <span>설명 (선택)</span>
+                          <input
+                            type="text"
+                            placeholder="기획자용 메모"
+                            value={def.description ?? ""}
+                            onChange={(e) =>
+                              patchVar({ description: e.target.value || undefined })
+                            }
+                          />
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>

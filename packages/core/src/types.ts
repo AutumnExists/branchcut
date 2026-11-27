@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const SCHEMA_VERSION = "0.1.0" as const;
+export const SCHEMA_VERSION = "0.2.0" as const;
 
 export const PositionSchema = z.object({
   x: z.number(),
@@ -55,6 +55,56 @@ export const ProjectAssetsSchema = z.object({
 });
 export type ProjectAssets = z.infer<typeof ProjectAssetsSchema>;
 
+// ---------- v0.2 Integer Hidden Parameters ----------
+
+export const VariableDefinitionSchema = z.object({
+  label: z.string().min(1),
+  type: z.literal("int").default("int"),
+  defaultValue: z.number().int().default(0),
+  min: z.number().int().optional(),
+  max: z.number().int().optional(),
+  scope: z.literal("run").default("run"),
+  description: z.string().optional()
+});
+export type VariableDefinition = z.infer<typeof VariableDefinitionSchema>;
+
+export const ParameterOpSchema = z.enum(["add", "sub", "mul", "set"]);
+export type ParameterOp = z.infer<typeof ParameterOpSchema>;
+
+export const EffectApplyPolicySchema = z.enum(["always", "once_per_run"]);
+export type EffectApplyPolicy = z.infer<typeof EffectApplyPolicySchema>;
+
+export const ParameterEffectSchema = z.object({
+  variableId: z.string().min(1),
+  op: ParameterOpSchema,
+  /** Integer for add/sub/set; real multiplier allowed for mul (result always truncated with Math.trunc). */
+  value: z.number(),
+  applyPolicy: EffectApplyPolicySchema.default("always")
+});
+export type ParameterEffect = z.infer<typeof ParameterEffectSchema>;
+
+export const CompareOpSchema = z.enum([">=", ">", "<=", "<", "==", "!="]);
+export type CompareOp = z.infer<typeof CompareOpSchema>;
+
+export const ParameterConditionSchema = z.object({
+  variableId: z.string().min(1),
+  op: CompareOpSchema,
+  value: z.number().int()
+});
+export type ParameterCondition = z.infer<typeof ParameterConditionSchema>;
+
+export const ChoiceLockedModeSchema = z.enum(["hide", "show_locked"]);
+export type ChoiceLockedMode = z.infer<typeof ChoiceLockedModeSchema>;
+
+export const RetryPlayModeSchema = z.enum(["once", "always"]);
+export type RetryPlayMode = z.infer<typeof RetryPlayModeSchema>;
+
+export const RetryCutsceneSchema = z.object({
+  sceneRef: z.string().min(1),
+  playMode: RetryPlayModeSchema.default("once")
+});
+export type RetryCutscene = z.infer<typeof RetryCutsceneSchema>;
+
 export const ProjectConfigSchema = z.object({
   schemaVersion: z.string().min(1),
   id: z.string().min(1),
@@ -73,8 +123,7 @@ export const ProjectConfigSchema = z.object({
     cutscenes: {},
     audio: {}
   }),
-  /** Reserved for v0.2 hidden parameters (empty object in v0.1). */
-  variables: z.record(z.string(), z.unknown()).default({})
+  variables: z.record(z.string(), VariableDefinitionSchema).default({})
 });
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 
@@ -98,7 +147,10 @@ export type StageSnapshot = z.infer<typeof StageSnapshotSchema>;
 export const BranchChoiceSchema = z.object({
   id: z.string().min(1),
   text: z.string().min(1),
-  targetNodeId: z.string().min(1)
+  targetNodeId: z.string().min(1),
+  conditions: z.array(ParameterConditionSchema).optional(),
+  whenLocked: ChoiceLockedModeSchema.optional(),
+  lockedHint: z.string().optional()
 });
 export type BranchChoice = z.infer<typeof BranchChoiceSchema>;
 
@@ -109,6 +161,7 @@ export const SceneNodeSchema = z.object({
   chapter: z.string().optional(),
   sceneRef: z.string().min(1),
   nextNodeId: z.string().min(1),
+  effects: z.array(ParameterEffectSchema).optional(),
   position: PositionSchema.optional()
 });
 export type SceneNode = z.infer<typeof SceneNodeSchema>;
@@ -120,10 +173,32 @@ export const BranchNodeSchema = z.object({
   chapter: z.string().optional(),
   prompt: z.string().min(1),
   stageSnapshot: StageSnapshotSchema.optional(),
+  onRetryFromGameOver: RetryCutsceneSchema.optional(),
+  effects: z.array(ParameterEffectSchema).optional(),
   choices: z.array(BranchChoiceSchema),
   position: PositionSchema.optional()
 });
 export type BranchNode = z.infer<typeof BranchNodeSchema>;
+
+export const ConditionRuleSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().optional(),
+  conditions: z.array(ParameterConditionSchema),
+  targetNodeId: z.string().min(1)
+});
+export type ConditionRule = z.infer<typeof ConditionRuleSchema>;
+
+export const ConditionNodeSchema = z.object({
+  id: z.string().min(1),
+  type: z.literal("condition"),
+  title: z.string().min(1),
+  chapter: z.string().optional(),
+  effects: z.array(ParameterEffectSchema).optional(),
+  rules: z.array(ConditionRuleSchema),
+  defaultTargetNodeId: z.string().min(1),
+  position: PositionSchema.optional()
+});
+export type ConditionNode = z.infer<typeof ConditionNodeSchema>;
 
 export const EndingTypeSchema = z.enum(["game_over", "ending"]);
 export type EndingType = z.infer<typeof EndingTypeSchema>;
@@ -136,6 +211,7 @@ export const EndingNodeSchema = z.object({
   endingType: EndingTypeSchema,
   endingCode: z.string().min(1),
   sceneRef: z.string().min(1),
+  effects: z.array(ParameterEffectSchema).optional(),
   position: PositionSchema.optional()
 });
 export type EndingNode = z.infer<typeof EndingNodeSchema>;
@@ -143,6 +219,7 @@ export type EndingNode = z.infer<typeof EndingNodeSchema>;
 export const GraphNodeSchema = z.discriminatedUnion("type", [
   SceneNodeSchema,
   BranchNodeSchema,
+  ConditionNodeSchema,
   EndingNodeSchema
 ]);
 export type GraphNode = z.infer<typeof GraphNodeSchema>;
@@ -244,11 +321,17 @@ export interface StageState {
   characters: CharacterPlacement[];
 }
 
+export interface BranchVariableSnapshot {
+  variables: Record<string, number>;
+  appliedOnceEffectKeys: string[];
+}
+
 export interface BranchStackFrame {
   branchNodeId: string;
   chosenChoiceId: string;
   stageSnapshot: StageState;
-  variablesSnapshot: Record<string, unknown>;
+  variablesSnapshot: Record<string, number>;
+  appliedOnceEffectKeysSnapshot: string[];
 }
 
 export type RuntimePhase =
@@ -265,7 +348,11 @@ export interface RunSession {
   currentSubStepIndex: number;
   stage: StageState;
   branchStack: BranchStackFrame[];
-  variables: Record<string, unknown>;
+  variables: Record<string, number>;
+  lastVariableDeltas: Record<string, number>;
+  appliedOnceEffectKeys: string[];
+  activeSceneRefOverride: string | null;
+  pendingRetryBranchId: string | null;
   activeEndingNodeId: string | null;
   activeEndingCode: string | null;
 }
@@ -278,6 +365,8 @@ export interface MetaSave {
   selectedChoiceIds: string[];
   unlockedEndings: string[];
   gameOverCount: number;
+  playedRetryCutsceneBranchIds: string[];
+  branchSnapshots: Record<string, BranchVariableSnapshot>;
 }
 
 export interface EngineState {
@@ -291,7 +380,8 @@ export type EngineCommand =
   | { type: "CHOOSE"; choiceId: string }
   | { type: "RETRY_LAST_BRANCH" }
   | { type: "JUMP_TO_NODE"; nodeId: string; ignoreUnlockGate?: boolean }
-  | { type: "RESET_RUN" };
+  | { type: "RESET_RUN" }
+  | { type: "SET_VARIABLE_DEBUG"; variableId: string; value: number };
 
 export type RuntimeEvent =
   | { type: "NODE_ENTERED"; nodeId: string; nodeType: GraphNode["type"] }
@@ -303,6 +393,22 @@ export type RuntimeEvent =
       beat: Beat;
     }
   | { type: "STAGE_CHANGED"; stage: StageState }
+  | {
+      type: "VARIABLES_CHANGED";
+      variables: Record<string, number>;
+      deltas: Record<string, number>;
+    }
+  | {
+      type: "CONDITION_EVALUATED";
+      nodeId: string;
+      matchedRuleId: string | null;
+      targetNodeId: string;
+    }
+  | {
+      type: "RETRY_CUTSCENE_STARTED";
+      branchNodeId: string;
+      sceneRef: string;
+    }
   | { type: "AUDIO_BGM_PLAY"; assetId: string; fadeMs?: number }
   | { type: "AUDIO_BGM_STOP"; fadeMs?: number }
   | { type: "AUDIO_SFX_PLAY"; assetId: string }

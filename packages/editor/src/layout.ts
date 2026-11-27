@@ -1,18 +1,25 @@
 import dagre from "@dagrejs/dagre";
 import type { StoryBundle } from "@branchcut/core";
 
-const NODE_WIDTH = 240;
-const NODE_HEIGHT = 110;
+const NODE_WIDTH = 248;
+const NODE_HEIGHT = 112;
 
 export function autoLayoutBundle(bundle: StoryBundle): StoryBundle {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", ranksep: 100, nodesep: 60 });
+  g.setGraph({ rankdir: "LR", ranksep: 105, nodesep: 64 });
   g.setDefaultEdgeLabel(() => ({}));
 
   for (const node of bundle.graph.nodes) {
-    const extraHeight =
-      node.type === "branch" ? Math.max(0, node.choices.length - 1) * 24 : 0;
-    g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT + extraHeight });
+    const extraRows =
+      node.type === "branch"
+        ? Math.max(0, node.choices.length - 1)
+        : node.type === "condition"
+        ? node.rules.length
+        : 0;
+    g.setNode(node.id, {
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT + extraRows * 26
+    });
   }
 
   for (const node of bundle.graph.nodes) {
@@ -20,9 +27,14 @@ export function autoLayoutBundle(bundle: StoryBundle): StoryBundle {
       g.setEdge(node.id, node.nextNodeId);
     } else if (node.type === "branch") {
       for (const c of node.choices) {
-        if (c.targetNodeId) {
-          g.setEdge(node.id, c.targetNodeId);
-        }
+        if (c.targetNodeId) g.setEdge(node.id, c.targetNodeId);
+      }
+    } else if (node.type === "condition") {
+      for (const r of node.rules) {
+        if (r.targetNodeId) g.setEdge(node.id, r.targetNodeId);
+      }
+      if (node.defaultTargetNodeId) {
+        g.setEdge(node.id, node.defaultTargetNodeId);
       }
     }
   }

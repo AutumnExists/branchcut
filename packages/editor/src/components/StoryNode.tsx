@@ -4,11 +4,14 @@ import type { GraphNode } from "@branchcut/core";
 import {
   FileText,
   GitBranch,
+  GitFork,
   Skull,
   Sparkles,
   AlertTriangle,
   AlertCircle,
-  Flag
+  Flag,
+  Zap,
+  RotateCcw
 } from "lucide-react";
 
 export interface StoryNodeData extends Record<string, unknown> {
@@ -28,9 +31,13 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
       ? "scene"
       : node.type === "branch"
       ? "branch"
+      : node.type === "condition"
+      ? "condition"
       : node.endingType === "game_over"
       ? "gameover"
       : "ending";
+
+  const effectCount = node.effects?.length ?? 0;
 
   return (
     <div
@@ -46,6 +53,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
         <span className="ed-node-icon">
           {variant === "scene" && <FileText size={13} />}
           {variant === "branch" && <GitBranch size={13} />}
+          {variant === "condition" && <GitFork size={13} />}
           {variant === "gameover" && <Skull size={13} />}
           {variant === "ending" && <Sparkles size={13} />}
         </span>
@@ -54,11 +62,18 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
             ? "SCENE"
             : variant === "branch"
             ? "BRANCH"
+            : variant === "condition"
+            ? "CONDITION"
             : variant === "gameover"
             ? "GAME OVER"
             : "ENDING"}
         </span>
         {node.chapter && <span className="ed-node-chapter">{node.chapter}</span>}
+        {effectCount > 0 && (
+          <span className="ed-node-effect-pill" title={`파라미터 연산 ${effectCount}개`}>
+            <Zap size={9} /> {effectCount}
+          </span>
+        )}
         {isStart && (
           <span className="ed-node-start" title="시작 노드">
             <Flag size={10} /> START
@@ -80,10 +95,15 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
         <div className="ed-node-title">{node.title}</div>
         <div className="ed-node-meta">
           <span className="ed-node-id">{node.id}</span>
-          {node.type !== "branch" && beatCount !== undefined && (
+          {(node.type === "scene" || node.type === "ending") && beatCount !== undefined && (
             <span>{beatCount} beats</span>
           )}
           {node.type === "ending" && <span>{node.endingCode}</span>}
+          {node.type === "branch" && node.onRetryFromGameOver && (
+            <span className="ed-node-retry-tag" title="재시도 전용 컷신 설정됨">
+              <RotateCcw size={9} /> 데자뷔
+            </span>
+          )}
         </div>
 
         {node.type === "branch" && (
@@ -93,7 +113,10 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
             ) : (
               node.choices.map((c) => (
                 <div key={c.id} className="ed-node-choice-row">
-                  <span className="ed-node-choice-text">{c.text}</span>
+                  <span className="ed-node-choice-text">
+                    {c.conditions && c.conditions.length > 0 ? "🔒 " : ""}
+                    {c.text}
+                  </span>
                   <Handle
                     type="source"
                     id={c.id}
@@ -103,6 +126,33 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
                 </div>
               ))
             )}
+          </div>
+        )}
+
+        {node.type === "condition" && (
+          <div className="ed-node-choices">
+            {node.rules.map((r, i) => (
+              <div key={r.id} className="ed-node-choice-row ed-node-rule-row">
+                <span className="ed-node-choice-text">
+                  {i === 0 ? "IF" : "ELSE IF"} · {r.label || r.id}
+                </span>
+                <Handle
+                  type="source"
+                  id={r.id}
+                  position={Position.Right}
+                  className="ed-handle ed-handle-rule"
+                />
+              </div>
+            ))}
+            <div className="ed-node-choice-row ed-node-default-row">
+              <span className="ed-node-choice-text">ELSE (기본 경로)</span>
+              <Handle
+                type="source"
+                id="default"
+                position={Position.Right}
+                className="ed-handle ed-handle-default"
+              />
+            </div>
           </div>
         )}
       </div>

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "retry_f3_dejavu",
+  "beats": [
+    {
+      "type": "vn",
+      "speaker": "미나",
+      "speakerCharacterId": "mina",
+      "characters": [{ "id": "mina", "expression": "panic", "slot": "center" }],
+      "sfx": "sfx_chime",
+      "text": "잠깐… 방금 분명 쇠줄이 끊어지는 소리를 들은 것 같은데?! 엘리베이터는 절대 타면 안 돼!"
+    }
+  ]
+}

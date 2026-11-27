@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.1.0",
+  "schemaVersion": "0.2.0",
   "startNodeId": "scene_01_quake",
   "nodes": [
     {
@@ -9,7 +9,7 @@
       "chapter": "3F",
       "sceneRef": "scenes/intro_quake.json",
       "nextNodeId": "branch_01_corridor",
-      "position": { "x": 40, "y": 180 }
+      "position": { "x": 40, "y": 210 }
     },
     {
       "id": "branch_01_corridor",
@@ -17,6 +17,10 @@
       "title": "3층 탈출 경로 선택",
       "chapter": "3F",
       "prompt": "검은 연기가 복도를 덮치고 있다. 어디로 이동할까?",
+      "onRetryFromGameOver": {
+        "sceneRef": "scenes/retry_f3_dejavu.json",
+        "playMode": "once"
+      },
       "choices": [
         {
           "id": "c_elevator",
@@ -27,9 +31,27 @@
           "id": "c_stairs",
           "text": "비상계단 문을 밀고 나간다",
           "targetNodeId": "scene_02_stairs"
+        },
+        {
+          "id": "c_search_desk",
+          "text": "안내 데스크 서랍을 재빨리 뒤져본다",
+          "targetNodeId": "scene_01b_search"
         }
       ],
-      "position": { "x": 340, "y": 180 }
+      "position": { "x": 340, "y": 210 }
+    },
+    {
+      "id": "scene_01b_search",
+      "type": "scene",
+      "title": "안내 데스크 단서 확보",
+      "chapter": "3F",
+      "sceneRef": "scenes/f3_search_desk.json",
+      "nextNodeId": "branch_01_corridor",
+      "effects": [
+        { "variableId": "luck", "op": "add", "value": 10, "applyPolicy": "once_per_run" },
+        { "variableId": "health", "op": "sub", "value": 10, "applyPolicy": "always" }
+      ],
+      "position": { "x": 340, "y": 460 }
     },
     {
       "id": "end_trap_elevator",
@@ -39,7 +61,7 @@
       "title": "함정: 끊어진 와이어",
       "chapter": "3F",
       "sceneRef": "scenes/trap_elevator.json",
-      "position": { "x": 680, "y": 40 }
+      "position": { "x": 700, "y": 30 }
     },
     {
       "id": "scene_02_stairs",
@@ -48,7 +70,10 @@
       "chapter": "4F",
       "sceneRef": "scenes/f4_stairs.json",
       "nextNodeId": "branch_02_fire_door",
-      "position": { "x": 680, "y": 240 }
+      "effects": [
+        { "variableId": "health", "op": "sub", "value": 10, "applyPolicy": "once_per_run" }
+      ],
+      "position": { "x": 700, "y": 240 }
     },
     {
       "id": "branch_02_fire_door",
@@ -70,10 +95,13 @@
         {
           "id": "c_inspect_clock",
           "text": "03:17에 멈춰 진동하는 벽시계에 손을 댄다",
-          "targetNodeId": "end_loop_truth"
+          "targetNodeId": "end_loop_truth",
+          "conditions": [{ "variableId": "luck", "op": ">=", "value": 10 }],
+          "whenLocked": "show_locked",
+          "lockedHint": "3층에서 단서를 먼저 찾아야 합니다 (행운 10 이상)"
         }
       ],
-      "position": { "x": 980, "y": 240 }
+      "position": { "x": 1020, "y": 240 }
     },
     {
       "id": "end_trap_backdraft",
@@ -83,7 +111,7 @@
       "title": "함정: 백드래프트",
       "chapter": "4F",
       "sceneRef": "scenes/trap_fire_door.json",
-      "position": { "x": 1320, "y": 60 }
+      "position": { "x": 1360, "y": 40 }
     },
     {
       "id": "scene_03_roof",
@@ -91,8 +119,24 @@
       "title": "옥상 해치 개방",
       "chapter": "ROOF",
       "sceneRef": "scenes/roof_breach.json",
-      "nextNodeId": "end_dawn_rescue",
-      "position": { "x": 1320, "y": 240 }
+      "nextNodeId": "cond_roof_check",
+      "position": { "x": 1360, "y": 240 }
+    },
+    {
+      "id": "cond_roof_check",
+      "type": "condition",
+      "title": "옥상 생존 체력 판정",
+      "chapter": "ROOF",
+      "rules": [
+        {
+          "id": "r_healthy",
+          "label": "체력 30 이상 → 구조 성공",
+          "conditions": [{ "variableId": "health", "op": ">=", "value": 30 }],
+          "targetNodeId": "end_dawn_rescue"
+        }
+      ],
+      "defaultTargetNodeId": "end_trap_backdraft",
+      "position": { "x": 1680, "y": 240 }
     },
     {
       "id": "end_dawn_rescue",
@@ -102,7 +146,7 @@
       "title": "엔딩 1: 새벽의 헬기장",
       "chapter": "ROOF",
       "sceneRef": "scenes/ending_dawn_rescue.json",
-      "position": { "x": 1620, "y": 240 }
+      "position": { "x": 2000, "y": 240 }
     },
     {
       "id": "end_loop_truth",
@@ -112,7 +156,7 @@
       "title": "엔딩 2: 03시 17분의 틈",
       "chapter": "4F",
       "sceneRef": "scenes/ending_loop_truth.json",
-      "position": { "x": 1320, "y": 420 }
+      "position": { "x": 1360, "y": 460 }
     }
   ]
 }

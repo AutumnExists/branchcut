@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://branchcut.dev/schemas/v0.1/project.schema.json",
-  "title": "BranchCut Project Configuration (v0.1)",
+  "$id": "https://branchcut.dev/schemas/v0.2/project.schema.json",
+  "title": "BranchCut Project Configuration (v0.2)",
   "type": "object",
   "required": ["schemaVersion", "id", "title"],
   "$defs": {
@@ -32,10 +32,23 @@
           }
         }
       ]
+    },
+    "variableDefinition": {
+      "type": "object",
+      "required": ["label"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "type": { "const": "int", "default": "int" },
+        "defaultValue": { "type": "integer", "default": 0 },
+        "min": { "type": "integer" },
+        "max": { "type": "integer" },
+        "scope": { "const": "run", "default": "run" },
+        "description": { "type": "string" }
+      }
     }
   },
   "properties": {
-    "schemaVersion": { "type": "string", "const": "0.1.0" },
+    "schemaVersion": { "enum": ["0.1.0", "0.2.0"] },
     "id": { "type": "string", "minLength": 1 },
     "title": { "type": "string", "minLength": 1 },
     "locale": { "type": "string", "default": "ko-KR" },
@@ -82,6 +95,9 @@
         }
       }
     },
-    "variables": { "type": "object", "description": "Reserved for v0.2 hidden parameters" }
+    "variables": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/variableDefinition" }
+    }
   }
 }

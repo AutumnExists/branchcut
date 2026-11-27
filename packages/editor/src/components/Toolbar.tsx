@@ -40,7 +40,7 @@ export interface ToolbarProps {
   onExportJson: () => void;
   onLoadDemo: () => void;
   onOpenAssetLibrary: () => void;
-  onAddNode: (kind: "scene" | "branch" | "game_over" | "ending") => void;
+  onAddNode: (kind: "scene" | "branch" | "condition" | "game_over" | "ending") => void;
   onAutoLayout: () => void;
   onToggleValidation: () => void;
   onPlayFromStart: () => void;
@@ -157,6 +157,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         </button>
         <button type="button" className="ed-btn ed-btn-branch" onClick={() => onAddNode("branch")}>
           <Plus size={13} /> Branch
+        </button>
+        <button type="button" className="ed-btn ed-btn-condition" onClick={() => onAddNode("condition")}>
+          <Plus size={13} /> Condition
         </button>
         <button type="button" className="ed-btn ed-btn-gameover" onClick={() => onAddNode("game_over")}>
           <Plus size={13} /> Trap

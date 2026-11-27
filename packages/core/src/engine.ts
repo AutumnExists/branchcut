@@ -6,8 +6,16 @@ import {
   resolveStaticStageAtNode
 } from "./stage.js";
 import {
+  applyNodeEffects,
+  clampIntVariable,
+  createInitialVariables,
+  evaluateBranchChoices,
+  evaluateConditionNode
+} from "./variables.js";
+import {
   SCHEMA_VERSION,
   type Beat,
+  type BranchVariableSnapshot,
   type EngineCommand,
   type EngineState,
   type GraphNode,
@@ -30,7 +38,9 @@ export function createInitialMeta(project: ProjectConfig): MetaSave {
     visitedNodeIds: [],
     selectedChoiceIds: [],
     unlockedEndings: [],
-    gameOverCount: 0
+    gameOverCount: 0,
+    playedRetryCutsceneBranchIds: [],
+    branchSnapshots: {}
   };
 }
 
@@ -42,25 +52,47 @@ export function createInitialRun(bundle: StoryBundle): RunSession {
     currentSubStepIndex: 0,
     stage: createEmptyStage(),
     branchStack: [],
-    variables: { ...bundle.project.variables },
+    variables: createInitialVariables(bundle.project),
+    lastVariableDeltas: {},
+    appliedOnceEffectKeys: [],
+    activeSceneRefOverride: null,
+    pendingRetryBranchId: null,
     activeEndingNodeId: null,
     activeEndingCode: null
   };
 }
 
+function cloneBranchSnapshots(
+  snapshots?: Record<string, BranchVariableSnapshot>
+): Record<string, BranchVariableSnapshot> {
+  const out: Record<string, BranchVariableSnapshot> = {};
+  if (!snapshots) return out;
+  for (const [k, v] of Object.entries(snapshots)) {
+    out[k] = {
+      variables: { ...v.variables },
+      appliedOnceEffectKeys: [...(v.appliedOnceEffectKeys ?? [])]
+    };
+  }
+  return out;
+}
+
 export function createInitialState(
   bundle: StoryBundle,
-  existingMeta?: MetaSave | null
+  existingMeta?: Partial<MetaSave> | null
 ): EngineState {
   const meta: MetaSave = existingMeta
     ? {
         schemaVersion: existingMeta.schemaVersion || SCHEMA_VERSION,
         projectId: bundle.project.id,
         unlockedFlowchart: Boolean(existingMeta.unlockedFlowchart),
-        visitedNodeIds: [...new Set(existingMeta.visitedNodeIds)],
-        selectedChoiceIds: [...new Set(existingMeta.selectedChoiceIds)],
-        unlockedEndings: [...new Set(existingMeta.unlockedEndings)],
-        gameOverCount: Math.max(0, existingMeta.gameOverCount || 0)
+        visitedNodeIds: [...new Set(existingMeta.visitedNodeIds ?? [])],
+        selectedChoiceIds: [...new Set(existingMeta.selectedChoiceIds ?? [])],
+        unlockedEndings: [...new Set(existingMeta.unlockedEndings ?? [])],
+        gameOverCount: Math.max(0, existingMeta.gameOverCount || 0),
+        playedRetryCutsceneBranchIds: [
+          ...new Set(existingMeta.playedRetryCutsceneBranchIds ?? [])
+        ],
+        branchSnapshots: cloneBranchSnapshots(existingMeta.branchSnapshots)
       }
     : createInitialMeta(bundle.project);
 
@@ -82,9 +114,14 @@ function cloneEngineState(state: EngineState): EngineState {
         branchNodeId: frame.branchNodeId,
         chosenChoiceId: frame.chosenChoiceId,
         stageSnapshot: cloneStage(frame.stageSnapshot),
-        variablesSnapshot: { ...frame.variablesSnapshot }
+        variablesSnapshot: { ...frame.variablesSnapshot },
+        appliedOnceEffectKeysSnapshot: [...frame.appliedOnceEffectKeysSnapshot]
       })),
       variables: { ...state.run.variables },
+      lastVariableDeltas: { ...state.run.lastVariableDeltas },
+      appliedOnceEffectKeys: [...state.run.appliedOnceEffectKeys],
+      activeSceneRefOverride: state.run.activeSceneRefOverride,
+      pendingRetryBranchId: state.run.pendingRetryBranchId,
       activeEndingNodeId: state.run.activeEndingNodeId,
       activeEndingCode: state.run.activeEndingCode
     },
@@ -95,7 +132,9 @@ function cloneEngineState(state: EngineState): EngineState {
       visitedNodeIds: [...state.meta.visitedNodeIds],
       selectedChoiceIds: [...state.meta.selectedChoiceIds],
       unlockedEndings: [...state.meta.unlockedEndings],
-      gameOverCount: state.meta.gameOverCount
+      gameOverCount: state.meta.gameOverCount,
+      playedRetryCutsceneBranchIds: [...state.meta.playedRetryCutsceneBranchIds],
+      branchSnapshots: cloneBranchSnapshots(state.meta.branchSnapshots)
     }
   };
 }
@@ -183,6 +222,8 @@ function finalizeEnding(
 ): void {
   state.run.activeEndingNodeId = node.id;
   state.run.activeEndingCode = node.endingCode;
+  state.run.activeSceneRefOverride = null;
+  state.run.pendingRetryBranchId = null;
 
   if (node.endingType === "game_over") {
     state.run.phase = "game_over";
@@ -216,14 +257,41 @@ function finalizeEnding(
   }
 }
 
+function runEffectsOnEnter(
+  bundle: StoryBundle,
+  state: EngineState,
+  node: GraphNode,
+  events: RuntimeEvent[]
+): void {
+  if (!node.effects || node.effects.length === 0) return;
+  const res = applyNodeEffects(
+    bundle.project,
+    state.run.variables,
+    state.run.appliedOnceEffectKeys,
+    node.id,
+    node.effects
+  );
+  state.run.variables = res.variables;
+  state.run.appliedOnceEffectKeys = res.appliedOnceEffectKeys;
+  if (res.changed) {
+    state.run.lastVariableDeltas = res.deltas;
+    events.push({
+      type: "VARIABLES_CHANGED",
+      variables: { ...state.run.variables },
+      deltas: { ...res.deltas }
+    });
+  }
+}
+
 function enterNode(
   bundle: StoryBundle,
   state: EngineState,
   nodeId: string,
   events: RuntimeEvent[],
-  depth = 0
+  depth = 0,
+  options?: { skipEffects?: boolean; skipSnapshotWrite?: boolean }
 ): void {
-  if (depth > MAX_IMMEDIATE_HOPS) {
+  if (depth >= MAX_IMMEDIATE_HOPS) {
     events.push({
       type: "ERROR",
       code: "INFINITE_LOOP_GUARD",
@@ -245,11 +313,32 @@ function enterNode(
   state.run.currentNodeId = node.id;
   state.run.currentBeatIndex = 0;
   state.run.currentSubStepIndex = 0;
+  state.run.activeSceneRefOverride = null;
+  state.run.pendingRetryBranchId = null;
   state.run.activeEndingNodeId = null;
   state.run.activeEndingCode = null;
 
   const newlyVisited = addUnique(state.meta.visitedNodeIds, node.id);
   events.push({ type: "NODE_ENTERED", nodeId: node.id, nodeType: node.type });
+
+  if (!options?.skipEffects) {
+    runEffectsOnEnter(bundle, state, node, events);
+  }
+
+  if (node.type === "condition") {
+    if (newlyVisited) {
+      events.push({ type: "META_SAVE_REQUIRED", meta: { ...state.meta } });
+    }
+    const evalRes = evaluateConditionNode(node, state.run.variables);
+    events.push({
+      type: "CONDITION_EVALUATED",
+      nodeId: node.id,
+      matchedRuleId: evalRes.matchedRuleId,
+      targetNodeId: evalRes.targetNodeId
+    });
+    enterNode(bundle, state, evalRes.targetNodeId, events, depth + 1);
+    return;
+  }
 
   if (node.type === "scene") {
     if (newlyVisited) {
@@ -271,10 +360,18 @@ function enterNode(
     state.run.stage = merged;
     state.run.phase = "branch_choice";
 
+    // Record most recent arrival variable snapshot for Flowchart jump restoration
+    if (!options?.skipSnapshotWrite) {
+      state.meta.branchSnapshots[node.id] = {
+        variables: { ...state.run.variables },
+        appliedOnceEffectKeys: [...state.run.appliedOnceEffectKeys]
+      };
+    }
+
     events.push({ type: "STAGE_CHANGED", stage: cloneStage(merged) });
     emitBgmSync(prevBgm, merged.bgm, events);
     events.push({ type: "BRANCH_ENTERED", nodeId: node.id });
-    if (newlyVisited) {
+    if (newlyVisited || !options?.skipSnapshotWrite) {
       events.push({ type: "META_SAVE_REQUIRED", meta: { ...state.meta } });
     }
     return;
@@ -295,12 +392,17 @@ function enterNode(
 
 /**
  * Helper: gets the currently active beat when in `playing_scene` phase.
+ * Supports both regular `scene`/`ending` nodes AND `branch.onRetryFromGameOver` cutscenes.
  */
 export function getCurrentBeat(
   bundle: StoryBundle,
   state: EngineState
 ): Beat | null {
   if (state.run.phase !== "playing_scene") return null;
+  if (state.run.activeSceneRefOverride) {
+    const overrideScene = bundle.scenes[state.run.activeSceneRefOverride];
+    return overrideScene?.beats[state.run.currentBeatIndex] ?? null;
+  }
   const node = findNode(bundle, state.run.currentNodeId);
   if (!node || (node.type !== "scene" && node.type !== "ending")) return null;
   const scene = bundle.scenes[node.sceneRef];
@@ -322,14 +424,7 @@ export function step(
   const events: RuntimeEvent[] = [];
 
   switch (command.type) {
-    case "START": {
-      const prevBgm = state.run.stage.bgm;
-      state.run = createInitialRun(bundle);
-      emitBgmSync(prevBgm, null, events);
-      enterNode(bundle, state, bundle.graph.startNodeId, events);
-      return { state, events };
-    }
-
+    case "START":
     case "RESET_RUN": {
       const prevBgm = state.run.stage.bgm;
       state.run = createInitialRun(bundle);
@@ -338,10 +433,83 @@ export function step(
       return { state, events };
     }
 
+    case "SET_VARIABLE_DEBUG": {
+      const def = bundle.project.variables[command.variableId];
+      const prevVal = state.run.variables[command.variableId] ?? def?.defaultValue ?? 0;
+      const nextVal = clampIntVariable(command.value, def);
+      state.run.variables[command.variableId] = nextVal;
+      const delta = nextVal - prevVal;
+      state.run.lastVariableDeltas = delta !== 0 ? { [command.variableId]: delta } : {};
+      events.push({
+        type: "VARIABLES_CHANGED",
+        variables: { ...state.run.variables },
+        deltas: { ...state.run.lastVariableDeltas }
+      });
+      return { state, events };
+    }
+
     case "ADVANCE": {
       if (state.run.phase !== "playing_scene") {
         return { state, events };
       }
+
+      // Case A: Playing a retry-only cutscene (`onRetryFromGameOver`) before landing on branch_choice
+      if (state.run.activeSceneRefOverride && state.run.pendingRetryBranchId) {
+        const retryScene = bundle.scenes[state.run.activeSceneRefOverride];
+        if (!retryScene) {
+          const branchId = state.run.pendingRetryBranchId;
+          state.run.activeSceneRefOverride = null;
+          state.run.pendingRetryBranchId = null;
+          state.run.phase = "branch_choice";
+          state.run.currentNodeId = branchId;
+          events.push({ type: "BRANCH_ENTERED", nodeId: branchId });
+          return { state, events };
+        }
+
+        const currentBeat = retryScene.beats[state.run.currentBeatIndex];
+        if (
+          currentBeat &&
+          currentBeat.type === "cutscene" &&
+          currentBeat.mode === "panel_sequence" &&
+          state.run.currentSubStepIndex + 1 < currentBeat.panels.length
+        ) {
+          enterBeat(
+            state,
+            state.run.pendingRetryBranchId,
+            state.run.currentBeatIndex,
+            state.run.currentSubStepIndex + 1,
+            currentBeat,
+            events
+          );
+          return { state, events };
+        }
+
+        const nextBeatIndex = state.run.currentBeatIndex + 1;
+        if (nextBeatIndex < retryScene.beats.length) {
+          enterBeat(
+            state,
+            state.run.pendingRetryBranchId,
+            nextBeatIndex,
+            0,
+            retryScene.beats[nextBeatIndex]!,
+            events
+          );
+          return { state, events };
+        }
+
+        // Retry cutscene finished -> land directly on the branch choice WITHOUT re-running branch.effects
+        const branchId = state.run.pendingRetryBranchId;
+        state.run.activeSceneRefOverride = null;
+        state.run.pendingRetryBranchId = null;
+        state.run.currentNodeId = branchId;
+        state.run.currentBeatIndex = 0;
+        state.run.currentSubStepIndex = 0;
+        state.run.phase = "branch_choice";
+        events.push({ type: "BRANCH_ENTERED", nodeId: branchId });
+        return { state, events };
+      }
+
+      // Case B: Regular scene or ending cutscene
       const node = findNode(bundle, state.run.currentNodeId);
       if (!node || (node.type !== "scene" && node.type !== "ending")) {
         events.push({
@@ -412,15 +580,29 @@ export function step(
         });
         return { state, events };
       }
-      const choice = node.choices.find((c) => c.id === command.choiceId);
-      if (!choice) {
+
+      const evaluated = evaluateBranchChoices(node, state.run.variables);
+      const visible = evaluated.visibleChoices.find(
+        (v) => v.choice.id === command.choiceId
+      );
+      if (!visible) {
         events.push({
           type: "ERROR",
           code: "CHOICE_NOT_FOUND",
-          message: `Choice '${command.choiceId}' not found on branch '${node.id}'.`
+          message: `Choice '${command.choiceId}' is hidden or not found on branch '${node.id}'.`
         });
         return { state, events };
       }
+      if (visible.locked) {
+        events.push({
+          type: "ERROR",
+          code: "CHOICE_LOCKED",
+          message: `Choice '${command.choiceId}' is locked by parameter conditions.`
+        });
+        return { state, events };
+      }
+
+      const choice = visible.choice;
 
       // Normalize branchStack when re-entering an ancestor branch in a loop
       const existingIdx = state.run.branchStack.findIndex(
@@ -434,7 +616,8 @@ export function step(
         branchNodeId: node.id,
         chosenChoiceId: choice.id,
         stageSnapshot: cloneStage(state.run.stage),
-        variablesSnapshot: { ...state.run.variables }
+        variablesSnapshot: { ...state.run.variables },
+        appliedOnceEffectKeysSnapshot: [...state.run.appliedOnceEffectKeys]
       });
 
       const choiceMarked = addUnique(state.meta.selectedChoiceIds, choice.id);
@@ -467,7 +650,6 @@ export function step(
       const prevBgm = state.run.stage.bgm;
       const topFrame = state.run.branchStack.pop();
       if (!topFrame) {
-        // Safe fallback per spec §4.2: game_over reached without preceding branch
         state.run = createInitialRun(bundle);
         emitBgmSync(prevBgm, null, events);
         enterNode(bundle, state, bundle.graph.startNodeId, events);
@@ -482,14 +664,18 @@ export function step(
         return { state, events };
       }
 
+      // Restore stage & parameter snapshot (NEVER re-apply branch.effects on rewind!)
       state.run.currentNodeId = branchNode.id;
       state.run.currentBeatIndex = 0;
       state.run.currentSubStepIndex = 0;
       state.run.activeEndingNodeId = null;
       state.run.activeEndingCode = null;
+      state.run.activeSceneRefOverride = null;
+      state.run.pendingRetryBranchId = null;
       state.run.stage = cloneStage(topFrame.stageSnapshot);
       state.run.variables = { ...topFrame.variablesSnapshot };
-      state.run.phase = "branch_choice";
+      state.run.appliedOnceEffectKeys = [...topFrame.appliedOnceEffectKeysSnapshot];
+      state.run.lastVariableDeltas = {};
 
       events.push({
         type: "NODE_ENTERED",
@@ -500,7 +686,47 @@ export function step(
         type: "STAGE_CHANGED",
         stage: cloneStage(state.run.stage)
       });
+      events.push({
+        type: "VARIABLES_CHANGED",
+        variables: { ...state.run.variables },
+        deltas: {}
+      });
       emitBgmSync(prevBgm, state.run.stage.bgm, events);
+
+      // Check retry-only cutscene (`onRetryFromGameOver`)
+      const retryCfg = branchNode.onRetryFromGameOver;
+      if (retryCfg) {
+        const playMode = retryCfg.playMode ?? "once";
+        const alreadyPlayed = state.meta.playedRetryCutsceneBranchIds.includes(
+          branchNode.id
+        );
+        const retryScene = bundle.scenes[retryCfg.sceneRef];
+        if (
+          retryScene &&
+          retryScene.beats.length > 0 &&
+          (playMode === "always" || !alreadyPlayed)
+        ) {
+          const marked = addUnique(
+            state.meta.playedRetryCutsceneBranchIds,
+            branchNode.id
+          );
+          if (marked) {
+            events.push({ type: "META_SAVE_REQUIRED", meta: { ...state.meta } });
+          }
+          state.run.phase = "playing_scene";
+          state.run.activeSceneRefOverride = retryCfg.sceneRef;
+          state.run.pendingRetryBranchId = branchNode.id;
+          events.push({
+            type: "RETRY_CUTSCENE_STARTED",
+            branchNodeId: branchNode.id,
+            sceneRef: retryCfg.sceneRef
+          });
+          enterBeat(state, branchNode.id, 0, 0, retryScene.beats[0]!, events);
+          return { state, events };
+        }
+      }
+
+      state.run.phase = "branch_choice";
       events.push({ type: "BRANCH_ENTERED", nodeId: branchNode.id });
       return { state, events };
     }
@@ -552,17 +778,38 @@ export function step(
       );
 
       let restoredStage: StageState;
-      if (stackIdx !== -1) {
+      let restoredFromSnapshot = false;
+      const savedBranchSnap = state.meta.branchSnapshots[target.id];
+
+      if (target.type === "branch" && savedBranchSnap && !command.ignoreUnlockGate) {
+        // Spec §4.2: Flowchart jump restores the most recent arrival variablesSnapshot from MetaSave
+        restoredStage =
+          stackIdx !== -1
+            ? cloneStage(state.run.branchStack[stackIdx]!.stageSnapshot)
+            : resolveStaticStageAtNode(bundle, target.id);
+        state.run.variables = {
+          ...createInitialVariables(bundle.project),
+          ...savedBranchSnap.variables
+        };
+        state.run.appliedOnceEffectKeys = [...savedBranchSnap.appliedOnceEffectKeys];
+        state.run.branchStack =
+          stackIdx !== -1 ? state.run.branchStack.slice(0, stackIdx) : [];
+        restoredFromSnapshot = true;
+      } else if (stackIdx !== -1) {
         const frame = state.run.branchStack[stackIdx]!;
         restoredStage = cloneStage(frame.stageSnapshot);
         state.run.variables = { ...frame.variablesSnapshot };
+        state.run.appliedOnceEffectKeys = [...frame.appliedOnceEffectKeysSnapshot];
         state.run.branchStack = state.run.branchStack.slice(0, stackIdx);
+        restoredFromSnapshot = true;
       } else {
         restoredStage = resolveStaticStageAtNode(bundle, target.id);
         state.run.branchStack = [];
-        state.run.variables = { ...bundle.project.variables };
+        state.run.variables = createInitialVariables(bundle.project);
+        state.run.appliedOnceEffectKeys = [];
       }
 
+      state.run.lastVariableDeltas = {};
       state.run.stage = restoredStage;
       emitBgmSync(prevBgm, restoredStage.bgm, events);
       if (target.type !== "branch") {
@@ -571,7 +818,15 @@ export function step(
           stage: cloneStage(restoredStage)
         });
       }
-      enterNode(bundle, state, target.id, events);
+      events.push({
+        type: "VARIABLES_CHANGED",
+        variables: { ...state.run.variables },
+        deltas: {}
+      });
+      enterNode(bundle, state, target.id, events, 0, {
+        skipEffects: restoredFromSnapshot,
+        skipSnapshotWrite: restoredFromSnapshot
+      });
       return { state, events };
     }
   }

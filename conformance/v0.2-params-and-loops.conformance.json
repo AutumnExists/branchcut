@@ -1,0 +1,234 @@
+{
+  "name": "v0.2-params-and-loops",
+  "description": "Engine-neutral v0.2 conformance fixture verifying Math.trunc (positive & negative mul), min/max clamping, once_per_run vs always effects, condition if/else routing, c->a loop, game_over snapshot rollback without duplicating branch effects, retry cutscene once mode, and hidden/locked choice enforcement. Must pass identically in TypeScript (@branchcut/core) and Godot 4.",
+  "bundle": {
+    "project": {
+      "schemaVersion": "0.2.0",
+      "id": "conformance-02",
+      "title": "v0.2 Conformance Fixture",
+      "locale": "ko-KR",
+      "rewind": {
+        "allowGameOverRetry": true,
+        "unlockFlowchartOnFirstEnding": true
+      },
+      "assets": {
+        "backgrounds": {},
+        "characters": {},
+        "cutscenes": {},
+        "audio": {}
+      },
+      "variables": {
+        "luck": { "label": "행운", "type": "int", "defaultValue": 7, "min": -10, "max": 20, "scope": "run" },
+        "curse": { "label": "저주", "type": "int", "defaultValue": -7, "min": -20, "max": 20, "scope": "run" },
+        "loops": { "label": "루프", "type": "int", "defaultValue": 0, "min": 0, "max": 99, "scope": "run" }
+      }
+    },
+    "graph": {
+      "schemaVersion": "0.2.0",
+      "startNodeId": "s_init",
+      "nodes": [
+        {
+          "id": "s_init",
+          "type": "scene",
+          "title": "초기 연산",
+          "sceneRef": "scenes/init.json",
+          "nextNodeId": "b_hub",
+          "effects": [
+            { "variableId": "luck", "op": "mul", "value": 0.5, "applyPolicy": "always" },
+            { "variableId": "curse", "op": "mul", "value": 0.5, "applyPolicy": "always" }
+          ]
+        },
+        {
+          "id": "b_hub",
+          "type": "branch",
+          "title": "허브 분기",
+          "prompt": "행동 선택",
+          "effects": [
+            { "variableId": "loops", "op": "add", "value": 1, "applyPolicy": "always" }
+          ],
+          "onRetryFromGameOver": {
+            "sceneRef": "scenes/dejavu.json",
+            "playMode": "once"
+          },
+          "choices": [
+            { "id": "c_trap", "text": "함정 진입", "targetNodeId": "e_trap" },
+            { "id": "c_boost", "text": "단서 조사 (루프)", "targetNodeId": "s_boost" },
+            {
+              "id": "c_secret",
+              "text": "비밀 문",
+              "targetNodeId": "cond_gate",
+              "conditions": [{ "variableId": "luck", "op": ">=", "value": 10 }],
+              "whenLocked": "show_locked",
+              "lockedHint": "행운 10 필요"
+            }
+          ]
+        },
+        {
+          "id": "s_boost",
+          "type": "scene",
+          "title": "조사 및 루프 복귀",
+          "sceneRef": "scenes/boost.json",
+          "nextNodeId": "b_hub",
+          "effects": [
+            { "variableId": "luck", "op": "add", "value": 100, "applyPolicy": "once_per_run" }
+          ]
+        },
+        {
+          "id": "cond_gate",
+          "type": "condition",
+          "title": "조건 판정",
+          "rules": [
+            {
+              "id": "r_win",
+              "label": "행운 20 달성",
+              "conditions": [{ "variableId": "luck", "op": "==", "value": 20 }],
+              "targetNodeId": "e_true"
+            }
+          ],
+          "defaultTargetNodeId": "e_normal"
+        },
+        {
+          "id": "e_trap",
+          "type": "ending",
+          "endingType": "game_over",
+          "endingCode": "TRAP_LOOP",
+          "title": "함정",
+          "sceneRef": "scenes/trap.json",
+          "effects": [{ "variableId": "luck", "op": "set", "value": -10, "applyPolicy": "always" }]
+        },
+        {
+          "id": "e_true",
+          "type": "ending",
+          "endingType": "ending",
+          "endingCode": "END_TRUE",
+          "title": "트루 엔딩",
+          "sceneRef": "scenes/end.json"
+        },
+        {
+          "id": "e_normal",
+          "type": "ending",
+          "endingType": "ending",
+          "endingCode": "END_NORMAL",
+          "title": "노멀 엔딩",
+          "sceneRef": "scenes/end.json"
+        }
+      ]
+    },
+    "scenes": {
+      "scenes/init.json": { "id": "init", "beats": [{ "type": "vn", "text": "시작" }] },
+      "scenes/dejavu.json": { "id": "dejavu", "beats": [{ "type": "vn", "text": "어… 데자뷔?" }] },
+      "scenes/boost.json": { "id": "boost", "beats": [{ "type": "vn", "text": "단서 확보" }] },
+      "scenes/trap.json": { "id": "trap", "beats": [{ "type": "vn", "text": "함정 발동" }] },
+      "scenes/end.json": { "id": "end", "beats": [{ "type": "vn", "text": "결말" }] }
+    }
+  },
+  "steps": [
+    {
+      "command": { "type": "START" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "s_init",
+        "variables": { "luck": 3, "curse": -3, "loops": 0 }
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "b_hub",
+        "variables": { "luck": 3, "curse": -3, "loops": 1 }
+      }
+    },
+    {
+      "command": { "type": "CHOOSE", "choiceId": "c_secret" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "b_hub",
+        "hasErrorCode": "CHOICE_LOCKED"
+      }
+    },
+    {
+      "command": { "type": "CHOOSE", "choiceId": "c_trap" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "e_trap",
+        "variables": { "luck": -10, "curse": -3, "loops": 1 }
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "game_over",
+        "currentNodeId": "e_trap",
+        "gameOverCount": 1
+      }
+    },
+    {
+      "command": { "type": "RETRY_LAST_BRANCH" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "b_hub",
+        "activeSceneRefOverride": "scenes/dejavu.json",
+        "variables": { "luck": 3, "curse": -3, "loops": 1 }
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "b_hub",
+        "activeSceneRefOverride": null,
+        "variables": { "luck": 3, "curse": -3, "loops": 1 }
+      }
+    },
+    {
+      "command": { "type": "CHOOSE", "choiceId": "c_trap" },
+      "expect": { "phase": "playing_scene", "currentNodeId": "e_trap" }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": { "phase": "game_over", "gameOverCount": 2 }
+    },
+    {
+      "command": { "type": "RETRY_LAST_BRANCH" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "b_hub",
+        "activeSceneRefOverride": null,
+        "variables": { "luck": 3, "curse": -3, "loops": 1 }
+      }
+    },
+    {
+      "command": { "type": "CHOOSE", "choiceId": "c_boost" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "s_boost",
+        "variables": { "luck": 20, "curse": -3, "loops": 1 }
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "branch_choice",
+        "currentNodeId": "b_hub",
+        "variables": { "luck": 20, "curse": -3, "loops": 2 }
+      }
+    },
+    {
+      "command": { "type": "CHOOSE", "choiceId": "c_secret" },
+      "expect": {
+        "phase": "playing_scene",
+        "currentNodeId": "e_true",
+        "variables": { "luck": 20, "curse": -3, "loops": 2 }
+      }
+    },
+    {
+      "command": { "type": "ADVANCE" },
+      "expect": {
+        "phase": "story_ending",
+        "activeEndingCode": "END_TRUE",
+        "unlockedFlowchart": true
+      }
+    }
+  ]
+}

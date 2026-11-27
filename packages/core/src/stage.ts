@@ -120,6 +120,9 @@ export function reduceStageWithBeat(
 function getOutgoingNodeIds(node: GraphNode): string[] {
   if (node.type === "scene") return [node.nextNodeId];
   if (node.type === "branch") return node.choices.map((c) => c.targetNodeId);
+  if (node.type === "condition") {
+    return [...node.rules.map((r) => r.targetNodeId), node.defaultTargetNodeId];
+  }
   return [];
 }
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   BrowserStorageAdapter,
   createInitialState,
+  evaluateBranchChoices,
   getCurrentBeat,
   getImageAssetPath,
   resolveCharacterExpressionPath,
@@ -24,7 +25,8 @@ import {
   Skull,
   Sparkles,
   X,
-  ChevronRight
+  ChevronRight,
+  SlidersHorizontal
 } from "lucide-react";
 import { StoryAudioEngine, type AssetUrlResolver } from "./audio.js";
 import { AssetPreloader } from "./preloader.js";
@@ -43,6 +45,8 @@ export interface BranchCutPlayerProps {
   storage?: SaveStorageAdapter;
   /** Disable typewriter animation (useful for fast testing or accessibility). */
   instantText?: boolean;
+  /** Show live hidden-parameter Debug HUD (default false for game builds; true in Editor preview). */
+  showDebugHud?: boolean;
   /** Optional close button handler when embedded inside Editor modal. */
   onClose?: () => void;
   className?: string;
@@ -57,6 +61,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   resolveAssetUrl = (p) => p,
   storage,
   instantText = false,
+  showDebugHud = false,
   onClose,
   className = ""
 }) => {
@@ -71,6 +76,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
   const [muted, setMuted] = useState(false);
   const [flowchartOpen, setFlowchartOpen] = useState(false);
+  const [debugHudExpanded, setDebugHudExpanded] = useState(showDebugHud);
   const [activeTransition, setActiveTransition] = useState<TransitionType>("none");
   const [revealedChars, setRevealedChars] = useState(0);
   const [lastUnlockToast, setLastUnlockToast] = useState<string | null>(null);
@@ -271,9 +277,10 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
       }
       if (engineState.run.phase === "branch_choice" && currentNode?.type === "branch") {
         const idx = Number(e.key) - 1;
-        if (idx >= 0 && idx < currentNode.choices.length) {
-          const c = currentNode.choices[idx];
-          if (c) dispatch({ type: "CHOOSE", choiceId: c.id });
+        const evaluated = evaluateBranchChoices(currentNode, engineState.run.variables);
+        const item = evaluated.visibleChoices[idx];
+        if (item && !item.locked) {
+          dispatch({ type: "CHOOSE", choiceId: item.choice.id });
         }
       }
       if (
@@ -367,8 +374,22 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
           {currentNode && (
             <span className="bc-hud-node-name">{currentNode.title}</span>
           )}
+          {engineState.run.activeSceneRefOverride && (
+            <span className="bc-hud-chip bc-hud-chip-dejavu">↺ 재시도 컷신</span>
+          )}
         </div>
         <div className="bc-hud-right">
+          {showDebugHud && (
+            <button
+              type="button"
+              className={`bc-hud-btn ${debugHudExpanded ? "bc-hud-btn-debug-on" : ""}`}
+              onClick={() => setDebugHudExpanded((v) => !v)}
+              title="히든 파라미터 디버그 HUD 토글"
+            >
+              <SlidersHorizontal size={14} />
+              <span>디버그 HUD</span>
+            </button>
+          )}
           <button
             type="button"
             className={`bc-hud-btn ${canOpenFlowchart ? "bc-hud-btn-accent" : "bc-hud-btn-locked"}`}
@@ -415,6 +436,86 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
           )}
         </div>
       </header>
+
+      {/* Editor Preview Only: Live Hidden Parameter Debug HUD */}
+      {showDebugHud && debugHudExpanded && (
+        <div className="bc-debug-hud" aria-label="히든 파라미터 디버그 HUD">
+          <span className="bc-debug-label">PARAMS (INT)</span>
+          {Object.keys(bundle.project.variables).length === 0 ? (
+            <span className="bc-debug-empty">
+              정의된 히든 파라미터 없음 (에셋 라이브러리 → 파라미터 탭에서 추가)
+            </span>
+          ) : (
+            <div className="bc-debug-items">
+              {Object.entries(bundle.project.variables).map(([varId, def]) => {
+                const val = engineState.run.variables[varId] ?? def.defaultValue;
+                const delta = engineState.run.lastVariableDeltas[varId] ?? 0;
+                return (
+                  <div key={varId} className="bc-debug-pill">
+                    <span className="bc-debug-var-name" title={def.description || varId}>
+                      {def.label}
+                    </span>
+                    <button
+                      type="button"
+                      className="bc-debug-step"
+                      aria-label={`${def.label} 감소`}
+                      onClick={() =>
+                        dispatch({
+                          type: "SET_VARIABLE_DEBUG",
+                          variableId: varId,
+                          value: val - 1
+                        })
+                      }
+                    >
+                      -1
+                    </button>
+                    <input
+                      type="number"
+                      step={1}
+                      aria-label={`${def.label} 값`}
+                      className="bc-debug-input"
+                      value={val}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        if (!Number.isNaN(parsed)) {
+                          dispatch({
+                            type: "SET_VARIABLE_DEBUG",
+                            variableId: varId,
+                            value: parsed
+                          });
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="bc-debug-step"
+                      aria-label={`${def.label} 증가`}
+                      onClick={() =>
+                        dispatch({
+                          type: "SET_VARIABLE_DEBUG",
+                          variableId: varId,
+                          value: val + 1
+                        })
+                      }
+                    >
+                      +1
+                    </button>
+                    {delta !== 0 && (
+                      <span
+                        className={`bc-debug-delta ${
+                          delta > 0 ? "bc-delta-pos" : "bc-delta-neg"
+                        }`}
+                      >
+                        {delta > 0 ? `+${delta}` : delta}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Stage */}
       <main
@@ -600,42 +701,69 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
         {/* Branch Choice Overlay */}
         {engineState.run.phase === "branch_choice" &&
-          currentNode?.type === "branch" && (
-            <div
-              className="bc-choice-overlay"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="bc-choice-panel">
-                <div className="bc-choice-eyebrow">
-                  <GitBranch size={14} /> BRANCH · {currentNode.title}
-                </div>
-                <h2 className="bc-choice-prompt">{currentNode.prompt}</h2>
-                <div className="bc-choice-list">
-                  {currentNode.choices.map((choice, idx) => {
-                    const seen = engineState.meta.selectedChoiceIds.includes(choice.id);
-                    return (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        className={`bc-choice-btn ${seen ? "bc-choice-seen" : ""}`}
-                        onClick={() => dispatch({ type: "CHOOSE", choiceId: choice.id })}
-                      >
-                        <span className="bc-choice-num">{idx + 1}</span>
-                        <span className="bc-choice-text">{choice.text}</span>
-                        {seen ? (
-                          <span className="bc-choice-seen-tag">
-                            <Check size={13} /> 선택함
+          currentNode?.type === "branch" && (() => {
+            const evaluated = evaluateBranchChoices(
+              currentNode,
+              engineState.run.variables
+            );
+            return (
+              <div
+                className="bc-choice-overlay"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="bc-choice-panel">
+                  <div className="bc-choice-eyebrow">
+                    <GitBranch size={14} /> BRANCH · {currentNode.title}
+                  </div>
+                  <h2 className="bc-choice-prompt">{currentNode.prompt}</h2>
+                  {evaluated.usedSoftLockFallback && showDebugHud && (
+                    <div className="bc-debug-fallback-warn">
+                      [디버그] 모든 선택지가 조건 미충족 상태여서 소프트락 방어 폴백이 활성화되었습니다.
+                    </div>
+                  )}
+                  <div className="bc-choice-list">
+                    {evaluated.visibleChoices.map(({ choice, locked, lockedHint }, idx) => {
+                      const seen = engineState.meta.selectedChoiceIds.includes(choice.id);
+                      return (
+                        <button
+                          key={choice.id}
+                          type="button"
+                          disabled={locked}
+                          className={`bc-choice-btn ${seen ? "bc-choice-seen" : ""} ${
+                            locked ? "bc-choice-locked" : ""
+                          }`}
+                          onClick={() => {
+                            if (!locked) {
+                              dispatch({ type: "CHOOSE", choiceId: choice.id });
+                            }
+                          }}
+                        >
+                          <span className="bc-choice-num">
+                            {locked ? <Lock size={13} /> : idx + 1}
                           </span>
-                        ) : (
-                          <ChevronRight size={16} className="bc-choice-arrow" />
-                        )}
-                      </button>
-                    );
-                  })}
+                          <span className="bc-choice-text">
+                            {choice.text}
+                            {locked && lockedHint && (
+                              <span className="bc-choice-locked-hint">{lockedHint}</span>
+                            )}
+                          </span>
+                          {locked ? (
+                            <span className="bc-choice-locked-tag">잠김</span>
+                          ) : seen ? (
+                            <span className="bc-choice-seen-tag">
+                              <Check size={13} /> 선택함
+                            </span>
+                          ) : (
+                            <ChevronRight size={16} className="bc-choice-arrow" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
         {/* Game Over Overlay */}
         {engineState.run.phase === "game_over" && currentNode?.type === "ending" && (

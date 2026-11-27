@@ -1532,3 +1532,134 @@ body,
   justify-content: flex-end;
   gap: 8px;
 }
+
+
+/* v0.2 Condition Node, Effects, Conditions & Variables Tab */
+.ed-btn-condition {
+  border-color: rgba(168, 85, 247, 0.55);
+  color: #e9d5ff;
+}
+
+.ed-node-condition {
+  border-color: #a855f7;
+  background: #171127;
+}
+
+.ed-node-condition .ed-node-header {
+  background: rgba(168, 85, 247, 0.2);
+  color: #e9d5ff;
+}
+
+.ed-node-effect-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  font-size: 9px;
+}
+
+.ed-node-retry-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #d8b4fe;
+  font-weight: 700;
+}
+
+.ed-node-rule-row {
+  background: rgba(168, 85, 247, 0.14);
+  border-color: rgba(168, 85, 247, 0.35);
+  color: #f3e8ff;
+}
+
+.ed-node-default-row {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #bae6fd;
+}
+
+.ed-handle-rule { background: #a855f7 !important; right: -16px !important; }
+.ed-handle-default { background: #38bdf8 !important; right: -16px !important; }
+
+.ed-effects-list,
+.ed-cond-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ed-effect-card {
+  gap: 6px;
+  padding: 8px;
+}
+
+.ed-effect-row-top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  align-items: center;
+}
+
+.ed-effect-row-bottom {
+  display: grid;
+  grid-template-columns: 1.25fr 64px 0.9fr;
+  gap: 5px;
+  align-items: center;
+}
+
+.ed-cond-row {
+  display: grid;
+  grid-template-columns: 1fr 58px 56px auto;
+  gap: 4px;
+  align-items: center;
+}
+
+.ed-cond-row select,
+.ed-cond-row input,
+.ed-effect-row-top select,
+.ed-effect-row-bottom select,
+.ed-effect-row-bottom input {
+  padding: 5px 6px;
+  font-size: 11px;
+}
+
+.ed-choice-cond-box,
+.ed-retry-inline-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.ed-retry-inline-edit textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #111827;
+  color: #f8fafc;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.ed-var-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+}
+
+.ed-var-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 11px;
+  background: #131c2e;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}

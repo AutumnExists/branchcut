@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "f3_search_desk",
+  "beats": [
+    {
+      "type": "vn",
+      "speaker": "미나",
+      "speakerCharacterId": "mina",
+      "characters": [{ "id": "mina", "expression": "determined", "slot": "center" }],
+      "text": "데스크 안에서 비상용 손전등과 '4층 시계 점검표'를 찾았어! 연기를 좀 마셨지만 분명 도움이 될 거야."
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import type { GraphNode, StoryBundle } from "./types.js";
+import type { GraphNode, ParameterCondition, ParameterEffect, StoryBundle } from "./types.js";
 
 export type ValidationSeverity = "error" | "warning";
 
@@ -6,14 +6,17 @@ export type ValidationCode =
   | "START_NODE_MISSING"
   | "DUPLICATE_NODE_ID"
   | "DUPLICATE_CHOICE_ID"
+  | "DUPLICATE_RULE_ID"
   | "DUPLICATE_ENDING_CODE"
   | "DEAD_END_NODE"
   | "BROKEN_NODE_REF"
   | "BROKEN_SCENE_REF"
   | "BROKEN_ASSET_REF"
+  | "BROKEN_VARIABLE_REF"
   | "SCENE_ONLY_CYCLE"
   | "UNREACHABLE_NODE"
   | "UNBRANCHED_GAME_OVER"
+  | "ALL_CHOICES_CONDITIONAL"
   | "EMPTY_SCENE"
   | "EMPTY_PANEL_SEQUENCE";
 
@@ -34,25 +37,26 @@ export interface ValidationResult {
 }
 
 /**
- * 8-Rule Static Graph & Asset Validator:
+ * Static Graph, Asset & Parameter Validator (v0.2):
  * 1. Missing startNodeId reference
- * 2. Dead-end nodes (scene without nextNodeId, branch with 0 choices)
- * 3. Broken references (targetNodeId, sceneRef, background/character/expression/cutscene/audio asset IDs)
+ * 2. Dead-end nodes (scene without nextNodeId, branch with 0 choices, condition without defaultTargetNodeId)
+ * 3. Broken references (targetNodeId, sceneRef, onRetryFromGameOver.sceneRef, asset IDs, variable IDs)
  * 4. Unreachable (orphan) nodes
  * 5. Unbranched game_over (game_over reachable without passing any branch node)
- * 6. Scene-only cycles (guaranteed runtime infinite loop)
- * 7. Duplicate node IDs, duplicate choice IDs within a branch, duplicate endingCode
- * 8. Empty scenes / empty panel_sequence beats
+ * 6. Auto-only cycles (cycle containing only scene/condition nodes with no branch/ending -> infinite loop Error)
+ * 7. Duplicate node IDs, choice IDs, rule IDs, endingCodes
+ * 8. Empty scenes / empty panel_sequence / branches with 0 unconditional choices (soft-lock warning)
  */
 export function validateBundle(bundle: StoryBundle): ValidationResult {
   const issues: ValidationIssue[] = [];
   const { project, graph, scenes } = bundle;
   const assets = project.assets;
+  const variables = project.variables;
 
   const nodeMap = new Map<string, GraphNode>();
   const endingCodes = new Map<string, string>();
 
-  // Rule 7: Duplicate node IDs & ending codes
+  // Duplicate node IDs & ending codes
   for (const node of graph.nodes) {
     if (nodeMap.has(node.id)) {
       issues.push({
@@ -80,7 +84,7 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
     }
   }
 
-  // Rule 1: startNodeId check
+  // startNodeId check
   if (!graph.startNodeId || !nodeMap.has(graph.startNodeId)) {
     issues.push({
       severity: "error",
@@ -150,6 +154,34 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
     }
   };
 
+  const checkEffects = (effects: ParameterEffect[] | undefined, nodeId: string) => {
+    if (!effects) return;
+    for (const eff of effects) {
+      if (!(eff.variableId in variables)) {
+        issues.push({
+          severity: "error",
+          code: "BROKEN_VARIABLE_REF",
+          nodeId,
+          message: `Unknown variable '${eff.variableId}' in effects on '${nodeId}'.`
+        });
+      }
+    }
+  };
+
+  const checkConditions = (conds: ParameterCondition[] | undefined, nodeId: string) => {
+    if (!conds) return;
+    for (const cond of conds) {
+      if (!(cond.variableId in variables)) {
+        issues.push({
+          severity: "error",
+          code: "BROKEN_VARIABLE_REF",
+          nodeId,
+          message: `Unknown variable '${cond.variableId}' in condition on '${nodeId}'.`
+        });
+      }
+    }
+  };
+
   const validateSceneRef = (sceneRef: string, nodeId: string) => {
     const scene = scenes[sceneRef];
     if (!scene) {
@@ -213,8 +245,10 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
     });
   };
 
-  // Rules 2, 3, 7, 8: Per-node validation
+  // Per-node validation
   for (const node of graph.nodes) {
+    checkEffects(node.effects, node.id);
+
     if (node.type === "scene") {
       if (!node.nextNodeId) {
         issues.push({
@@ -240,7 +274,20 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
           nodeId: node.id,
           message: `Branch node '${node.id}' has 0 choices.`
         });
+      } else {
+        const hasUnconditional = node.choices.some(
+          (c) => !c.conditions || c.conditions.length === 0
+        );
+        if (!hasUnconditional) {
+          issues.push({
+            severity: "warning",
+            code: "ALL_CHOICES_CONDITIONAL",
+            nodeId: node.id,
+            message: `Branch '${node.id}' has no unconditional choice (risk of empty/locked choices).`
+          });
+        }
       }
+
       const seenChoiceIds = new Set<string>();
       for (const choice of node.choices) {
         if (seenChoiceIds.has(choice.id)) {
@@ -261,33 +308,79 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
             message: `Choice '${choice.id}' on '${node.id}' points to missing node '${choice.targetNodeId}'.`
           });
         }
+        checkConditions(choice.conditions, node.id);
       }
+
       if (node.stageSnapshot) {
         checkBg(node.stageSnapshot.bg, { nodeId: node.id });
         checkAudio(node.stageSnapshot.bgm, { nodeId: node.id });
         checkCharacters(node.stageSnapshot.characters, { nodeId: node.id });
+      }
+      if (node.onRetryFromGameOver) {
+        validateSceneRef(node.onRetryFromGameOver.sceneRef, node.id);
+      }
+    } else if (node.type === "condition") {
+      if (!node.defaultTargetNodeId) {
+        issues.push({
+          severity: "error",
+          code: "DEAD_END_NODE",
+          nodeId: node.id,
+          message: `Condition node '${node.id}' requires a defaultTargetNodeId (Else).`
+        });
+      } else if (!nodeMap.has(node.defaultTargetNodeId)) {
+        issues.push({
+          severity: "error",
+          code: "BROKEN_NODE_REF",
+          nodeId: node.id,
+          message: `Condition node '${node.id}' defaultTargetNodeId '${node.defaultTargetNodeId}' does not exist.`
+        });
+      }
+
+      const seenRuleIds = new Set<string>();
+      for (const rule of node.rules) {
+        if (seenRuleIds.has(rule.id)) {
+          issues.push({
+            severity: "error",
+            code: "DUPLICATE_RULE_ID",
+            nodeId: node.id,
+            message: `Condition '${node.id}' has duplicate rule id '${rule.id}'.`
+          });
+        } else {
+          seenRuleIds.add(rule.id);
+        }
+        if (!nodeMap.has(rule.targetNodeId)) {
+          issues.push({
+            severity: "error",
+            code: "BROKEN_NODE_REF",
+            nodeId: node.id,
+            message: `Condition rule '${rule.id}' on '${node.id}' points to missing node '${rule.targetNodeId}'.`
+          });
+        }
+        checkConditions(rule.conditions, node.id);
       }
     } else if (node.type === "ending") {
       validateSceneRef(node.sceneRef, node.id);
     }
   }
 
-  // Rule 4: Reachability from startNodeId
-  const reachable = new Set<string>();
+  // Reachability from startNodeId
+  const getNextIds = (node: GraphNode): string[] => {
+    if (node.type === "scene") return [node.nextNodeId];
+    if (node.type === "branch") return node.choices.map((c) => c.targetNodeId);
+    if (node.type === "condition") {
+      return [...node.rules.map((r) => r.targetNodeId), node.defaultTargetNodeId];
+    }
+    return [];
+  };
+
   if (nodeMap.has(graph.startNodeId)) {
+    const reachable = new Set<string>([graph.startNodeId]);
     const queue = [graph.startNodeId];
-    reachable.add(graph.startNodeId);
     while (queue.length > 0) {
       const id = queue.shift()!;
       const node = nodeMap.get(id);
       if (!node) continue;
-      const nextIds =
-        node.type === "scene"
-          ? [node.nextNodeId]
-          : node.type === "branch"
-          ? node.choices.map((c) => c.targetNodeId)
-          : [];
-      for (const nextId of nextIds) {
+      for (const nextId of getNextIds(node)) {
         if (nodeMap.has(nextId) && !reachable.has(nextId)) {
           reachable.add(nextId);
           queue.push(nextId);
@@ -307,19 +400,14 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
     }
   }
 
-  // Rule 5: Unbranched game_over detection (BFS stopping at branch nodes)
+  // Unbranched game_over detection (BFS stopping at branch nodes)
   if (nodeMap.has(graph.startNodeId)) {
-    const visitedNoBranch = new Set<string>();
+    const visitedNoBranch = new Set<string>([graph.startNodeId]);
     const queue = [graph.startNodeId];
-    visitedNoBranch.add(graph.startNodeId);
     while (queue.length > 0) {
       const id = queue.shift()!;
       const node = nodeMap.get(id);
-      if (!node) continue;
-      if (node.type === "branch") {
-        // Crossing a branch satisfies the requirement
-        continue;
-      }
+      if (!node || node.type === "branch") continue;
       if (node.type === "ending" && node.endingType === "game_over") {
         issues.push({
           severity: "warning",
@@ -329,39 +417,54 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
         });
         continue;
       }
-      if (node.type === "scene" && nodeMap.has(node.nextNodeId)) {
-        if (!visitedNoBranch.has(node.nextNodeId)) {
-          visitedNoBranch.add(node.nextNodeId);
-          queue.push(node.nextNodeId);
+      for (const nextId of getNextIds(node)) {
+        if (nodeMap.has(nextId) && !visitedNoBranch.has(nextId)) {
+          visitedNoBranch.add(nextId);
+          queue.push(nextId);
         }
       }
     }
   }
 
-  // Rule 6: Scene-only cycle detection (guaranteed infinite loop)
-  const sceneColor = new Map<string, "visiting" | "done">();
-  for (const node of graph.nodes) {
-    if (node.type !== "scene" || sceneColor.has(node.id)) continue;
-    let cur: GraphNode | undefined = node;
-    const trail: string[] = [];
-    while (cur && cur.type === "scene") {
-      const status = sceneColor.get(cur.id);
-      if (status === "visiting") {
-        issues.push({
-          severity: "error",
-          code: "SCENE_ONLY_CYCLE",
-          nodeId: cur.id,
-          message: `Scene-only cycle detected involving '${cur.id}' (infinite loop with no branch or ending).`
-        });
-        break;
+  // Auto-only cycle detection (cycles consisting strictly of scene/condition nodes with no branch/ending)
+  const autoColor = new Map<string, "visiting" | "done">();
+  const reportedCycleNodes = new Set<string>();
+
+  const dfsAuto = (nodeId: string) => {
+    const node = nodeMap.get(nodeId);
+    if (!node || (node.type !== "scene" && node.type !== "condition")) return;
+    autoColor.set(nodeId, "visiting");
+
+    for (const nextId of getNextIds(node)) {
+      const nextNode = nodeMap.get(nextId);
+      if (!nextNode || (nextNode.type !== "scene" && nextNode.type !== "condition")) {
+        continue;
       }
-      if (status === "done") break;
-      sceneColor.set(cur.id, "visiting");
-      trail.push(cur.id);
-      cur = nodeMap.get(cur.nextNodeId);
+      const c = autoColor.get(nextId);
+      if (c === "visiting") {
+        if (!reportedCycleNodes.has(nextId)) {
+          reportedCycleNodes.add(nextId);
+          issues.push({
+            severity: "error",
+            code: "SCENE_ONLY_CYCLE",
+            nodeId: nextId,
+            message: `Auto-only cycle detected involving '${nextId}' (infinite loop across scene/condition nodes with no branch or ending).`
+          });
+        }
+      } else if (!c) {
+        dfsAuto(nextId);
+      }
     }
-    for (const id of trail) {
-      sceneColor.set(id, "done");
+
+    autoColor.set(nodeId, "done");
+  };
+
+  for (const node of graph.nodes) {
+    if (
+      (node.type === "scene" || node.type === "condition") &&
+      !autoColor.has(node.id)
+    ) {
+      dfsAuto(node.id);
     }
   }
 

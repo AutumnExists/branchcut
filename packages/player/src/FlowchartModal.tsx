@@ -7,6 +7,7 @@ import {
 } from "@branchcut/core";
 import {
   GitBranch,
+  GitFork,
   Skull,
   Sparkles,
   FileText,
@@ -31,6 +32,7 @@ const NODE_H = 74;
 function nodeTypeIcon(node: FlowchartNodeView) {
   if (node.visibility === "masked") return <HelpCircle size={15} />;
   if (node.type === "branch") return <GitBranch size={15} />;
+  if (node.type === "condition") return <GitFork size={15} />;
   if (node.type === "ending") {
     return node.endingType === "game_over" ? <Skull size={15} /> : <Sparkles size={15} />;
   }
@@ -43,6 +45,8 @@ function nodeClassName(node: FlowchartNodeView): string {
     parts.push("bc-fc-node-masked");
   } else if (node.type === "branch") {
     parts.push("bc-fc-node-branch");
+  } else if (node.type === "condition") {
+    parts.push("bc-fc-node-condition");
   } else if (node.type === "ending") {
     parts.push(
       node.endingType === "game_over" ? "bc-fc-node-gameover" : "bc-fc-node-ending"
