@@ -1,9 +1,12 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { branchcutWorkspacePlugin } from "./workspacePlugin.js";
+
+const REPO_ROOT = path.resolve(__dirname, "../..");
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), branchcutWorkspacePlugin(REPO_ROOT)],
   resolve: {
     alias: {
       "@branchcut/core": path.resolve(__dirname, "../core/src/index.ts"),
@@ -14,7 +17,7 @@ export default defineConfig({
   server: {
     port: 5179,
     fs: {
-      allow: [path.resolve(__dirname, "../..")]
+      allow: [REPO_ROOT]
     }
   }
 });

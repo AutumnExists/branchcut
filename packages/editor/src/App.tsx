@@ -45,6 +45,21 @@ import {
   AssetLibraryModal,
   type AssetLibraryOpenRequest
 } from "./components/AssetLibraryModal.js";
+import { ProjectsModal } from "./components/ProjectsModal.js";
+import { ExportModal } from "./components/ExportModal.js";
+import {
+  createWorkspaceProject,
+  fetchWorkspaceInfo,
+  loadWorkspaceProject,
+  runWorkspaceExport,
+  saveWorkspaceProject,
+  uploadWorkspaceAsset,
+  workspaceAssetUrl,
+  type ExportTargetInfo,
+  type WorkspaceProjectItem
+} from "./workspaceApi.js";
+
+const LAST_WORKSPACE_PROJECT_KEY = "branchcut_last_workspace_project";
 
 const nodeTypes: NodeTypes = {
   storyNode: StoryNodeCard
@@ -76,6 +91,17 @@ export const App: React.FC = () => {
   const [assetSizeMap, setAssetSizeMap] = useState<Record<string, number>>({});
   const [sourceLabel, setSourceLabel] = useState(initialDemo.sourceLabel);
   const [dirHandle, setDirHandle] = useState<DirectoryHandleLike | null>(null);
+  const [workspaceAvailable, setWorkspaceAvailable] = useState(false);
+  const [workspaceProjectsRoot, setWorkspaceProjectsRoot] = useState<string | undefined>(
+    undefined
+  );
+  const [workspaceProjects, setWorkspaceProjects] = useState<WorkspaceProjectItem[]>([]);
+  const [exportTargets, setExportTargets] = useState<ExportTargetInfo[]>([]);
+  const [activeWorkspaceProjectId, setActiveWorkspaceProjectId] = useState<string | null>(
+    null
+  );
+  const [projectsModalOpen, setProjectsModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     initialBundle.graph.startNodeId
   );
@@ -93,6 +119,62 @@ export const App: React.FC = () => {
   }>({ open: false, sessionKey: 0 });
 
   const previewStorage = useMemo(() => new MemoryStorageAdapter(), []);
+
+  const openWorkspaceProjectById = useCallback(
+    async (projectId: string, silent = false) => {
+      const loaded = await loadWorkspaceProject(projectId);
+      clearSavedDraft();
+      replaceWithoutHistory(loaded.bundle);
+      setAssetUrlMap(loaded.assetUrlMap);
+      setAssetBlobMap({});
+      setAssetSizeMap(loaded.assetSizeMap);
+      setDirHandle(null);
+      setActiveWorkspaceProjectId(loaded.id);
+      setSourceLabel(`워크스페이스: projects/${loaded.id}/`);
+      setSelectedNodeId(loaded.bundle.graph.startNodeId);
+      try {
+        window.localStorage.setItem(LAST_WORKSPACE_PROJECT_KEY, loaded.id);
+      } catch {
+        // ignore storage quota errors
+      }
+      if (!silent) {
+        setStatusToast(`'${loaded.bundle.project.title}' (projects/${loaded.id}/) 로드 완료`);
+      }
+    },
+    [replaceWithoutHistory]
+  );
+
+  // Discover projects under branchcut/projects/ on startup
+  useEffect(() => {
+    let cancelled = false;
+    void fetchWorkspaceInfo().then(async (info) => {
+      if (cancelled) return;
+      setWorkspaceAvailable(info.available);
+      setWorkspaceProjectsRoot(info.projectsRoot);
+      setWorkspaceProjects(info.projects);
+      setExportTargets(info.targets);
+      if (info.available && info.projects.length > 0) {
+        let preferred: string | null = null;
+        try {
+          preferred = window.localStorage.getItem(LAST_WORKSPACE_PROJECT_KEY);
+        } catch {
+          preferred = null;
+        }
+        const match =
+          info.projects.find((p) => p.id === preferred) ?? info.projects[0];
+        if (match && !cancelled) {
+          try {
+            await openWorkspaceProjectById(match.id, true);
+          } catch {
+            // keep fallback demo if load fails
+          }
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [openWorkspaceProjectById]);
 
   // Hydrate standalone browser IndexedDB cached blobs for active project
   useEffect(() => {
@@ -118,25 +200,46 @@ export const App: React.FC = () => {
   }, []);
 
   const resolveAssetUrl = useCallback(
-    (relPath: string) => assetUrlMap[relPath] ?? relPath,
-    [assetUrlMap]
+    (relPath: string) => {
+      if (assetUrlMap[relPath]) return assetUrlMap[relPath]!;
+      if (activeWorkspaceProjectId && relPath.startsWith("assets/")) {
+        return workspaceAssetUrl(activeWorkspaceProjectId, relPath);
+      }
+      return relPath;
+    },
+    [activeWorkspaceProjectId, assetUrlMap]
   );
 
   const handleRegisterAssetFile = useCallback(
     async (relativePath: string, file: File) => {
-      // 1. In Local Folder mode, copy directly to assets/... on disk
+      // 1. In Workspace Project mode, save directly into branchcut/projects/<id>/assets/...
+      if (activeWorkspaceProjectId) {
+        const servedUrl = await uploadWorkspaceAsset(
+          activeWorkspaceProjectId,
+          relativePath,
+          file
+        );
+        setAssetUrlMap((prev) => ({
+          ...prev,
+          [relativePath]: `${servedUrl}?t=${Date.now()}`
+        }));
+        setAssetBlobMap((prev) => ({ ...prev, [relativePath]: file }));
+        setAssetSizeMap((prev) => ({ ...prev, [relativePath]: file.size }));
+        return;
+      }
+      // 2. In External Local Folder mode, copy directly to assets/... on disk
       if (dirHandle) {
         await writeAssetToProjectFolder(dirHandle, relativePath, file);
       }
-      // 2. Always persist in IndexedDB Blob store for browser-standalone durability
+      // 3. Always persist in IndexedDB Blob store for browser-standalone durability
       await putAssetBlob(bundle.project.id, relativePath, file);
-      // 3. Immediate ObjectURL preview + size tracking
+      // 4. Immediate ObjectURL preview + size tracking
       const url = URL.createObjectURL(file);
       setAssetUrlMap((prev) => ({ ...prev, [relativePath]: url }));
       setAssetBlobMap((prev) => ({ ...prev, [relativePath]: file }));
       setAssetSizeMap((prev) => ({ ...prev, [relativePath]: file.size }));
     },
-    [bundle.project.id, dirHandle]
+    [activeWorkspaceProjectId, bundle.project.id, dirHandle]
   );
 
   const validation = useMemo(() => validateBundle(bundle), [bundle]);
@@ -514,7 +617,8 @@ export const App: React.FC = () => {
       setAssetBlobMap(opened.assetBlobMap);
       setAssetSizeMap(opened.assetSizeMap);
       setDirHandle(opened.dirHandle);
-      setSourceLabel(`로컬 폴더: ${opened.dirHandle.name}`);
+      setActiveWorkspaceProjectId(null);
+      setSourceLabel(`외부 폴더: ${opened.dirHandle.name}`);
       setSelectedNodeId(opened.bundle.graph.startNodeId);
       flashToast(`'${opened.dirHandle.name}' 폴더를 열었습니다.`);
     } catch (err) {
@@ -524,7 +628,18 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleSaveFolder = async () => {
+  const handleSaveDirect = async () => {
+    if (activeWorkspaceProjectId) {
+      try {
+        const updatedList = await saveWorkspaceProject(activeWorkspaceProjectId, bundle);
+        setWorkspaceProjects(updatedList);
+        markClean();
+        flashToast(`projects/${activeWorkspaceProjectId}/ 폴더에 저장했습니다.`);
+      } catch (err) {
+        flashToast(`저장 실패: ${String(err)}`);
+      }
+      return;
+    }
     if (!dirHandle) return;
     try {
       await saveProjectFolder(dirHandle, bundle);
@@ -533,6 +648,26 @@ export const App: React.FC = () => {
     } catch (err) {
       flashToast(`저장 실패: ${String(err)}`);
     }
+  };
+
+  const handleCreateWorkspaceProject = async (id: string, title: string) => {
+    const created = await createWorkspaceProject(id, title);
+    setWorkspaceProjects(created.projects);
+    clearSavedDraft();
+    replaceWithoutHistory(created.bundle);
+    setAssetUrlMap({});
+    setAssetBlobMap({});
+    setAssetSizeMap({});
+    setDirHandle(null);
+    setActiveWorkspaceProjectId(created.id);
+    setSourceLabel(`워크스페이스: projects/${created.id}/`);
+    setSelectedNodeId(created.bundle.graph.startNodeId);
+    try {
+      window.localStorage.setItem(LAST_WORKSPACE_PROJECT_KEY, created.id);
+    } catch {
+      // ignore
+    }
+    flashToast(`새 게임 프로젝트 'projects/${created.id}/' 생성 완료!`);
   };
 
   const handleImportPackage = async (file: File) => {
@@ -547,6 +682,7 @@ export const App: React.FC = () => {
         setAssetBlobMap(imported.assetBlobMap);
         setAssetSizeMap(imported.assetSizeMap);
         setDirHandle(null);
+        setActiveWorkspaceProjectId(null);
         setSourceLabel(`ZIP 패키지: ${file.name}`);
         setSelectedNodeId(imported.bundle.graph.startNodeId);
         flashToast(`'${file.name}' ZIP 패키지와 에셋을 불러왔습니다.`);
@@ -554,6 +690,7 @@ export const App: React.FC = () => {
         const imported = await importPortableBundle(file);
         replaceWithoutHistory(imported);
         setDirHandle(null);
+        setActiveWorkspaceProjectId(null);
         setSourceLabel(`JSON 번들: ${file.name}`);
         setSelectedNodeId(imported.graph.startNodeId);
         flashToast(`'${file.name}' 번들을 불러왔습니다.`);
@@ -580,6 +717,7 @@ export const App: React.FC = () => {
     setAssetBlobMap({});
     setAssetSizeMap({});
     setDirHandle(null);
+    setActiveWorkspaceProjectId(null);
     setSourceLabel(demo.sourceLabel);
     setSelectedNodeId(demo.bundle.graph.startNodeId);
     flashToast("내장 3분 샘플(demo-escape)을 불러왔습니다.");
@@ -602,7 +740,8 @@ export const App: React.FC = () => {
         dirty={dirty}
         canUndo={canUndo}
         canRedo={canRedo}
-        hasLocalDir={Boolean(dirHandle)}
+        canSaveDirect={Boolean(activeWorkspaceProjectId || dirHandle)}
+        workspaceProjectCount={workspaceProjects.length}
         supportsFolderIO={supportsLocalFolderIO()}
         selectedNodeId={selectedNodeId}
         totalAssetCount={totalAssetCount}
@@ -611,8 +750,22 @@ export const App: React.FC = () => {
         validationOpen={validationOpen}
         onUndo={undo}
         onRedo={redo}
+        onOpenProjects={async () => {
+          const info = await fetchWorkspaceInfo();
+          setWorkspaceAvailable(info.available);
+          setWorkspaceProjectsRoot(info.projectsRoot);
+          setWorkspaceProjects(info.projects);
+          setExportTargets(info.targets);
+          setProjectsModalOpen(true);
+        }}
+        onOpenExportModal={async () => {
+          const info = await fetchWorkspaceInfo();
+          setWorkspaceAvailable(info.available);
+          setExportTargets(info.targets);
+          setExportModalOpen(true);
+        }}
         onOpenFolder={handleOpenFolder}
-        onSaveFolder={handleSaveFolder}
+        onSaveDirect={handleSaveDirect}
         onImportPackage={handleImportPackage}
         onExportZip={handleExportZip}
         onExportJson={() => {
@@ -693,13 +846,50 @@ export const App: React.FC = () => {
           focusCharacterId={assetLibraryReq.focusCharacterId}
           resolveAssetUrl={resolveAssetUrl}
           assetSizeMap={assetSizeMap}
-          hasLocalDir={Boolean(dirHandle)}
+          hasLocalDir={Boolean(activeWorkspaceProjectId || dirHandle)}
           onRegisterAssetFile={handleRegisterAssetFile}
           onUpdateBundle={commit}
           onJumpToNode={(nodeId) => setSelectedNodeId(nodeId)}
           onNotify={flashToast}
           onAssetCreated={assetLibraryReq.onAssetCreated}
           onClose={() => setAssetLibraryReq(null)}
+        />
+      )}
+
+      {/* Multi-Project Workspace Manager Modal */}
+      {projectsModalOpen && (
+        <ProjectsModal
+          workspaceAvailable={workspaceAvailable}
+          projectsRoot={workspaceProjectsRoot}
+          projects={workspaceProjects}
+          activeWorkspaceProjectId={activeWorkspaceProjectId}
+          onSelectProject={async (id) => {
+            await openWorkspaceProjectById(id, false);
+          }}
+          onCreateProject={handleCreateWorkspaceProject}
+          onLoadDemo={handleLoadDemo}
+          onClose={() => setProjectsModalOpen(false)}
+        />
+      )}
+
+      {/* Universal Release Exporter Modal */}
+      {exportModalOpen && (
+        <ExportModal
+          bundle={bundle}
+          validation={validation}
+          workspaceAvailable={workspaceAvailable}
+          activeWorkspaceProjectId={activeWorkspaceProjectId}
+          targets={exportTargets}
+          onRunWorkspaceExport={async (target) => {
+            if (!activeWorkspaceProjectId) {
+              throw new Error("활성 워크스페이스 프로젝트가 없습니다.");
+            }
+            const res = await runWorkspaceExport(activeWorkspaceProjectId, target, bundle);
+            markClean();
+            flashToast(`클린 ${target.toUpperCase()} 배포판 생성 완료 (${res.copiedFiles.length}개 파일)`);
+            return res;
+          }}
+          onClose={() => setExportModalOpen(false)}
         />
       )}
 

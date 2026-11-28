@@ -5,3 +5,7 @@ coverage/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Private game projects & generated release builds (never tracked in public framework repo)
+/projects/
+/exports/

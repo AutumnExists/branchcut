@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  analyzeRequiredAssets,
   applyParameterEffectValue,
   createInitialState,
   detectBackEdgeIds,
@@ -7,6 +8,7 @@ import {
   findUnusedVariables,
   findVariableUsages,
   projectFlowchart,
+  pruneBundleForExport,
   removeVariableSafe,
   renameVariableId,
   step,
@@ -342,5 +344,127 @@ describe("@branchcut/core v0.2 parameters, conditions, loops & retry cutscene", 
     aRes = step(bundle, aRes.state, { type: "ADVANCE" });
     expect(aRes.state.run.phase).toBe("branch_choice");
     expect(aRes.state.run.currentNodeId).toBe("g3a_branch");
+  });
+
+  it("tree-shakes unused assets & orphan scenes while keeping default character expressions and retry cutscenes", () => {
+    const bundle: StoryBundle = {
+      project: {
+        schemaVersion: "0.2.0",
+        id: "treeshake-test",
+        title: "TreeShake",
+        locale: "ko-KR",
+        rewind: { allowGameOverRetry: true, unlockFlowchartOnFirstEnding: true },
+        variables: {},
+        assets: {
+          backgrounds: {
+            bg_used: { path: "assets/bg/used.svg" },
+            bg_unused: { path: "assets/bg/unused.svg" }
+          },
+          characters: {
+            hero: {
+              name: "주인공",
+              defaultExpression: "default",
+              expressions: {
+                default: { path: "assets/char/hero_default.svg" },
+                smile: { path: "assets/char/hero_smile.svg" },
+                unused_cry: { path: "assets/char/hero_cry.svg" }
+              }
+            },
+            ghost_char: {
+              name: "미사용",
+              expressions: { default: { path: "assets/char/ghost.svg" } }
+            }
+          },
+          cutscenes: {
+            cg_used: { path: "assets/cg/used.svg" },
+            cg_retry: { path: "assets/cg/retry.svg" },
+            cg_unused: { path: "assets/cg/unused.svg" }
+          },
+          audio: {
+            bgm_used: { src: ["assets/audio/used.ogg"], kind: "bgm" },
+            sfx_synth: { src: ["synth:beep"], kind: "sfx" },
+            bgm_unused: { src: ["assets/audio/unused.ogg"], kind: "bgm" }
+          }
+        }
+      },
+      graph: {
+        schemaVersion: "0.2.0",
+        startNodeId: "b1",
+        nodes: [
+          {
+            id: "b1",
+            type: "branch",
+            title: "분기",
+            prompt: "?",
+            stageSnapshot: { bg: "bg_used", bgm: "bgm_used" },
+            choices: [{ id: "c1", text: "함정", targetNodeId: "go1" }]
+          },
+          {
+            id: "go1",
+            type: "ending",
+            endingType: "game_over",
+            endingCode: "GO_1",
+            title: "사망",
+            sceneRef: "scenes/go1.json",
+            onRetryFromGameOver: { sceneRef: "scenes/go1_retry.json", playMode: "once" }
+          }
+        ]
+      },
+      scenes: {
+        "scenes/go1.json": {
+          id: "go1",
+          beats: [
+            {
+              type: "vn",
+              speaker: "주인공",
+              speakerCharacterId: "hero",
+              characters: [{ id: "hero", expression: "smile", slot: "center" }],
+              sfx: "sfx_synth",
+              text: "안녕"
+            },
+            { type: "cutscene", mode: "fullscreen_cg", image: "cg_used" }
+          ]
+        },
+        "scenes/go1_retry.json": {
+          id: "go1_retry",
+          beats: [{ type: "cutscene", mode: "fullscreen_cg", image: "cg_retry" }]
+        },
+        "scenes/orphan.json": {
+          id: "orphan",
+          beats: [{ type: "vn", bg: "bg_unused", text: "고아 씬" }]
+        }
+      }
+    };
+
+    const report = analyzeRequiredAssets(bundle);
+    expect(report.orphanSceneRefs).toEqual(["scenes/orphan.json"]);
+    expect(report.requiredAssetFiles).toEqual([
+      "assets/audio/used.ogg",
+      "assets/bg/used.svg",
+      "assets/cg/retry.svg",
+      "assets/cg/used.svg",
+      "assets/char/hero_default.svg",
+      "assets/char/hero_smile.svg"
+    ]);
+    expect(report.unusedAssetFiles).toEqual([
+      "assets/audio/unused.ogg",
+      "assets/bg/unused.svg",
+      "assets/cg/unused.svg",
+      "assets/char/ghost.svg",
+      "assets/char/hero_cry.svg"
+    ]);
+
+    const { bundle: pruned } = pruneBundleForExport(bundle);
+    expect(Object.keys(pruned.scenes).sort()).toEqual([
+      "scenes/go1.json",
+      "scenes/go1_retry.json"
+    ]);
+    expect(Object.keys(pruned.project.assets.backgrounds)).toEqual(["bg_used"]);
+    expect(Object.keys(pruned.project.assets.characters)).toEqual(["hero"]);
+    expect(Object.keys(pruned.project.assets.characters.hero!.expressions).sort()).toEqual([
+      "default",
+      "smile"
+    ]);
+    expect(validateBundle(pruned).valid).toBe(true);
   });
 });

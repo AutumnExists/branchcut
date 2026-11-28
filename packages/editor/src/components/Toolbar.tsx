@@ -15,7 +15,9 @@ import {
   AlertTriangle,
   RotateCcw,
   FolderKanban,
-  Archive
+  Archive,
+  Layers,
+  Rocket
 } from "lucide-react";
 
 export interface ToolbarProps {
@@ -24,7 +26,8 @@ export interface ToolbarProps {
   dirty: boolean;
   canUndo: boolean;
   canRedo: boolean;
-  hasLocalDir: boolean;
+  canSaveDirect: boolean;
+  workspaceProjectCount: number;
   supportsFolderIO: boolean;
   selectedNodeId: string | null;
   totalAssetCount: number;
@@ -33,8 +36,10 @@ export interface ToolbarProps {
   validationOpen: boolean;
   onUndo: () => void;
   onRedo: () => void;
+  onOpenProjects: () => void;
+  onOpenExportModal: () => void;
   onOpenFolder: () => void;
-  onSaveFolder: () => void;
+  onSaveDirect: () => void;
   onImportPackage: (file: File) => void;
   onExportZip: () => void;
   onExportJson: () => void;
@@ -53,7 +58,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   dirty,
   canUndo,
   canRedo,
-  hasLocalDir,
+  canSaveDirect,
+  workspaceProjectCount,
   supportsFolderIO,
   selectedNodeId,
   totalAssetCount,
@@ -62,8 +68,10 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   validationOpen,
   onUndo,
   onRedo,
+  onOpenProjects,
+  onOpenExportModal,
   onOpenFolder,
-  onSaveFolder,
+  onSaveDirect,
   onImportPackage,
   onExportZip,
   onExportJson,
@@ -93,17 +101,37 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       </div>
 
       <div className="ed-toolbar-group">
+        <button
+          type="button"
+          className="ed-btn ed-btn-projects"
+          onClick={onOpenProjects}
+          title="branchcut/projects/ 멀티 게임 프로젝트 관리 및 전환"
+        >
+          <Layers size={14} /> 프로젝트{workspaceProjectCount > 0 ? ` (${workspaceProjectCount})` : ""}
+        </button>
+        {canSaveDirect && (
+          <button
+            type="button"
+            className="ed-btn ed-btn-primary"
+            onClick={onSaveDirect}
+            title="현재 게임 폴더에 직접 저장"
+          >
+            <Save size={14} /> 저장
+          </button>
+        )}
+        <button
+          type="button"
+          className="ed-btn ed-btn-export"
+          onClick={onOpenExportModal}
+          title="불필요한 파일을 제거한 클린 게임 배포판 내보내기 (Web / Godot 4)"
+        >
+          <Rocket size={14} /> 게임 내보내기
+        </button>
+        <span className="ed-divider" />
         {supportsFolderIO && (
-          <>
-            <button type="button" className="ed-btn" onClick={onOpenFolder} title="로컬 프로젝트 폴더 열기 (Git 친화)">
-              <FolderOpen size={14} /> 폴더 열기
-            </button>
-            {hasLocalDir && (
-              <button type="button" className="ed-btn ed-btn-primary" onClick={onSaveFolder} title="로컬 폴더에 직접 저장">
-                <Save size={14} /> 저장
-              </button>
-            )}
-          </>
+          <button type="button" className="ed-btn" onClick={onOpenFolder} title="외부 로컬 프로젝트 폴더 열기">
+            <FolderOpen size={14} /> 외부 폴더
+          </button>
         )}
         <button
           type="button"
@@ -124,13 +152,13 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             e.target.value = "";
           }}
         />
-        <button type="button" className="ed-btn" onClick={onExportZip} title="에셋 포함 .zip 프로젝트 패키지 내보내기">
+        <button type="button" className="ed-btn" onClick={onExportZip} title="편집용 프로젝트 .zip 백업">
           <Archive size={14} /> ZIP
         </button>
-        <button type="button" className="ed-btn" onClick={onExportJson} title="경량 JSON 번들 내보내기">
+        <button type="button" className="ed-btn" onClick={onExportJson} title="포터블 JSON 번들 백업">
           <Download size={14} /> JSON
         </button>
-        <button type="button" className="ed-btn" onClick={onLoadDemo} title="내장 3분 샘플로 초기화">
+        <button type="button" className="ed-btn" onClick={onLoadDemo} title="내장 3분 샘플로 전환">
           <RotateCcw size={14} /> 샘플
         </button>
       </div>

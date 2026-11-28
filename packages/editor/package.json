@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@branchcut/core": "*",
+    "@branchcut/exporter": "*",
     "@branchcut/player": "*",
     "@dagrejs/dagre": "^1.1.4",
     "@xyflow/react": "^12.4.4",

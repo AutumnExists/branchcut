@@ -9,10 +9,11 @@
   ],
   "scripts": {
     "dev": "npm run dev --workspace=@branchcut/editor",
-    "build": "npm run build --workspace=@branchcut/core && npm run build --workspace=@branchcut/player && npm run build --workspace=@branchcut/editor",
-    "typecheck": "npm run typecheck --workspace=@branchcut/core && npm run typecheck --workspace=@branchcut/player && npm run typecheck --workspace=@branchcut/editor",
-    "test": "npm run test --workspace=@branchcut/core && npm run test --workspace=@branchcut/player",
+    "build": "npm run build --workspace=@branchcut/core && npm run build --workspace=@branchcut/player && npm run build --workspace=@branchcut/exporter && npm run build --workspace=@branchcut/editor",
+    "typecheck": "npm run typecheck --workspace=@branchcut/core && npm run typecheck --workspace=@branchcut/player && npm run typecheck --workspace=@branchcut/exporter && npm run typecheck --workspace=@branchcut/editor",
+    "test": "npm run test --workspace=@branchcut/core && npm run test --workspace=@branchcut/player && npm run test --workspace=@branchcut/exporter",
     "test:core": "npm run test --workspace=@branchcut/core",
+    "export": "npm run export --workspace=@branchcut/exporter --",
     "preview": "npm run preview --workspace=@branchcut/editor"
   }
 }

@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { unzipSync } from "fflate";
+import {
+  createNewProjectInWorkspace,
+  exportProject,
+  listWorkspaceProjects,
+  saveAssetFileToProjectDir,
+  saveProjectToDir,
+  walkFilesRelative
+} from "../index.js";
+
+function makeTempWorkspace(): string {
+  return fs.mkdtempSync(path.join(os.tmpdir(), "branchcut-exporter-test-"));
+}
+
+describe("@branchcut/exporter", () => {
+  it("creates independent game folders, lists projects, and tree-shakes unused assets & orphan scenes on clean web export", () => {
+    const tmp = makeTempWorkspace();
+    try {
+      const projectsRoot = path.join(tmp, "projects");
+      const exportsRoot = path.join(tmp, "exports");
+
+      // 1. Create a fresh independent project
+      const created = createNewProjectInWorkspace(
+        projectsRoot,
+        "mini-game",
+        "테스트 미니 게임"
+      );
+
+      // 2. Add 1 used background + 1 unused background + 1 unreferenced stray file on disk + 1 orphan scene
+      saveAssetFileToProjectDir(
+        created.dirPath,
+        "assets/bg/used_room.svg",
+        new TextEncoder().encode("<svg>used</svg>")
+      );
+      saveAssetFileToProjectDir(
+        created.dirPath,
+        "assets/bg/unused_room.svg",
+        new TextEncoder().encode("<svg>unused</svg>")
+      );
+      saveAssetFileToProjectDir(
+        created.dirPath,
+        "assets/bg/stray_unregistered.svg",
+        new TextEncoder().encode("<svg>stray</svg>")
+      );
+
+      const updated = structuredClone(created.bundle);
+      updated.project.assets.backgrounds = {
+        bg_used: { path: "assets/bg/used_room.svg", label: "사용 배경" },
+        bg_unused: { path: "assets/bg/unused_room.svg", label: "미사용 배경" }
+      };
+      updated.scenes["scenes/intro.json"]!.beats = [
+        { type: "vn", bg: "bg_used", speaker: null, text: "사용된 배경만 내보내기!" }
+      ];
+      updated.scenes["scenes/orphan_draft.json"] = {
+        schemaVersion: "0.2.0",
+        id: "orphan_draft",
+        beats: [{ type: "vn", speaker: null, text: "고아 씬" }]
+      };
+      saveProjectToDir(created.dirPath, updated);
+
+      // 3. Multi-project discovery
+      const listed = listWorkspaceProjects(projectsRoot);
+      expect(listed).toHaveLength(1);
+      expect(listed[0]!.id).toBe("mini-game");
+      expect(listed[0]!.title).toBe("테스트 미니 게임");
+
+      // 4. Clean Web Standalone export + ZIP
+      const outDir = path.join(exportsRoot, "mini-game", "web");
+      const res = exportProject({
+        target: "web",
+        projectDir: created.dirPath,
+        outputDir: outDir,
+        createZip: true
+      });
+
+      expect(res.validation.valid).toBe(true);
+      expect(res.assetReport.requiredAssetFiles).toEqual(["assets/bg/used_room.svg"]);
+      expect(res.assetReport.unusedAssetFiles).toEqual(["assets/bg/unused_room.svg"]);
+      expect(res.assetReport.orphanSceneRefs).toEqual(["scenes/orphan_draft.json"]);
+      expect(res.missingAssetFiles).toEqual([]);
+
+      // 5. Strict clean output check: ONLY 5 essential files!
+      const outFiles = walkFilesRelative(outDir);
+      expect(outFiles).toEqual([
+        "assets/bg/used_room.svg",
+        "index.html",
+        "runtime.css",
+        "runtime.js",
+        "story-data.js"
+      ]);
+
+      // Must NOT contain raw project.json, graph.json, scenes/, unused/stray SVGs, or editor files
+      expect(outFiles.some((f) => f.endsWith("project.json"))).toBe(false);
+      expect(outFiles.some((f) => f.endsWith("graph.json"))).toBe(false);
+      expect(outFiles.some((f) => f.startsWith("scenes/"))).toBe(false);
+      expect(outFiles.includes("assets/bg/unused_room.svg")).toBe(false);
+      expect(outFiles.includes("assets/bg/stray_unregistered.svg")).toBe(false);
+
+      // 6. Verify story-data.js pruned orphan scene & unused background metadata
+      const storyScript = fs.readFileSync(path.join(outDir, "story-data.js"), "utf8");
+      expect(storyScript).toContain("window.__BRANCHCUT_BUNDLE__=");
+      expect(storyScript).not.toContain("orphan_draft");
+      expect(storyScript).not.toContain("bg_unused");
+      expect(storyScript).toContain("bg_used");
+
+      // 7. Verify ZIP matches exact clean file set
+      expect(res.zipPath && fs.existsSync(res.zipPath)).toBe(true);
+      const unzipped = unzipSync(fs.readFileSync(res.zipPath!));
+      expect(Object.keys(unzipped).sort()).toEqual(outFiles);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

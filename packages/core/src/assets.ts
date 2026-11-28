@@ -769,3 +769,255 @@ export function findUnusedAssets(bundle: StoryBundle): UnusedAssetReport {
 
   return { backgrounds, characters, cutscenes, audio };
 }
+
+// ---------- Export Tree-Shaking: Required Assets & Pruned Bundle ----------
+
+export interface RequiredAssetsReport {
+  usedSceneRefs: Set<string>;
+  orphanSceneRefs: string[];
+  usedBackgroundIds: Set<string>;
+  usedCutsceneIds: Set<string>;
+  usedAudioIds: Set<string>;
+  usedCharacterIds: Set<string>;
+  usedExpressionsByCharacter: Record<string, Set<string>>;
+  requiredAssetFiles: string[];
+  unusedAssetFiles: string[];
+  totalRegisteredFiles: number;
+}
+
+/**
+ * Computes the exact set of scenes, asset IDs, and physical media files actually
+ * referenced by the story graph (including `stageSnapshot`, `onRetryFromGameOver`,
+ * character default fallback expressions, VN/Cutscene/Audio beats).
+ */
+export function analyzeRequiredAssets(bundle: StoryBundle): RequiredAssetsReport {
+  const usedSceneRefs = new Set<string>();
+  const usedBackgroundIds = new Set<string>();
+  const usedCutsceneIds = new Set<string>();
+  const usedAudioIds = new Set<string>();
+  const usedCharacterIds = new Set<string>();
+  const usedExpressionsByCharacter: Record<string, Set<string>> = {};
+
+  const markCharExpr = (charId: string, expr?: string) => {
+    if (!bundle.project.assets.characters[charId]) return;
+    usedCharacterIds.add(charId);
+    const set = (usedExpressionsByCharacter[charId] ??= new Set<string>());
+    const char = bundle.project.assets.characters[charId]!;
+    const defKey = getCharacterDefaultExpressionKey(char);
+    if (defKey) set.add(defKey);
+    if (expr && char.expressions[expr]) {
+      set.add(expr);
+    }
+  };
+
+  for (const node of bundle.graph.nodes) {
+    if (node.type === "scene") {
+      usedSceneRefs.add(node.sceneRef);
+    } else if (node.type === "ending") {
+      usedSceneRefs.add(node.sceneRef);
+      if (node.onRetryFromGameOver?.sceneRef) {
+        usedSceneRefs.add(node.onRetryFromGameOver.sceneRef);
+      }
+    } else if (node.type === "branch") {
+      if (node.onRetryFromGameOver?.sceneRef) {
+        usedSceneRefs.add(node.onRetryFromGameOver.sceneRef);
+      }
+      const snap = node.stageSnapshot;
+      if (snap) {
+        if (snap.bg && bundle.project.assets.backgrounds[snap.bg]) {
+          usedBackgroundIds.add(snap.bg);
+        }
+        if (snap.bgm && bundle.project.assets.audio[snap.bgm]) {
+          usedAudioIds.add(snap.bgm);
+        }
+        if (snap.characters) {
+          for (const c of snap.characters) {
+            markCharExpr(c.id, c.expression);
+          }
+        }
+      }
+    }
+  }
+
+  for (const sceneRef of usedSceneRefs) {
+    const scene = bundle.scenes[sceneRef];
+    if (!scene) continue;
+    for (const beat of scene.beats) {
+      if (beat.type === "vn") {
+        if (beat.bg && bundle.project.assets.backgrounds[beat.bg]) {
+          usedBackgroundIds.add(beat.bg);
+        }
+        if (beat.bgm && bundle.project.assets.audio[beat.bgm]) {
+          usedAudioIds.add(beat.bgm);
+        }
+        if (beat.sfx && bundle.project.assets.audio[beat.sfx]) {
+          usedAudioIds.add(beat.sfx);
+        }
+        if (beat.speakerCharacterId && bundle.project.assets.characters[beat.speakerCharacterId]) {
+          markCharExpr(beat.speakerCharacterId);
+        }
+        if (beat.characters) {
+          for (const c of beat.characters) {
+            markCharExpr(c.id, c.expression);
+          }
+        }
+      } else if (beat.type === "cutscene") {
+        if (beat.sfx && bundle.project.assets.audio[beat.sfx]) {
+          usedAudioIds.add(beat.sfx);
+        }
+        if (beat.mode === "fullscreen_cg") {
+          if (bundle.project.assets.cutscenes[beat.image]) {
+            usedCutsceneIds.add(beat.image);
+          }
+        } else if (beat.mode === "panel_sequence") {
+          for (const p of beat.panels) {
+            if (bundle.project.assets.cutscenes[p.image]) {
+              usedCutsceneIds.add(p.image);
+            }
+          }
+        }
+      } else if (beat.type === "audio") {
+        if (beat.bgm && bundle.project.assets.audio[beat.bgm]) {
+          usedAudioIds.add(beat.bgm);
+        }
+        if (beat.sfx && bundle.project.assets.audio[beat.sfx]) {
+          usedAudioIds.add(beat.sfx);
+        }
+      }
+    }
+  }
+
+  const normalizeRel = (p: string) => p.replace(/^\/+/, "").replace(/\\/g, "/");
+  const isPhysicalFile = (p: string) =>
+    Boolean(p) && !p.startsWith("synth:") && !/^https?:\/\//i.test(p) && !p.startsWith("data:");
+
+  const requiredFilesSet = new Set<string>();
+  const allRegisteredFilesSet = new Set<string>();
+  const { assets } = bundle.project;
+
+  for (const [id, entry] of Object.entries(assets.backgrounds)) {
+    const p = getImageAssetPath(entry);
+    if (p && isPhysicalFile(p)) {
+      const norm = normalizeRel(p);
+      allRegisteredFilesSet.add(norm);
+      if (usedBackgroundIds.has(id)) requiredFilesSet.add(norm);
+    }
+  }
+  for (const [id, entry] of Object.entries(assets.cutscenes)) {
+    const p = getImageAssetPath(entry);
+    if (p && isPhysicalFile(p)) {
+      const norm = normalizeRel(p);
+      allRegisteredFilesSet.add(norm);
+      if (usedCutsceneIds.has(id)) requiredFilesSet.add(norm);
+    }
+  }
+  for (const [charId, char] of Object.entries(assets.characters)) {
+    const usedExprs = usedExpressionsByCharacter[charId];
+    for (const [exprKey, entry] of Object.entries(char.expressions)) {
+      const p = getImageAssetPath(entry);
+      if (p && isPhysicalFile(p)) {
+        const norm = normalizeRel(p);
+        allRegisteredFilesSet.add(norm);
+        if (usedExprs?.has(exprKey)) requiredFilesSet.add(norm);
+      }
+    }
+  }
+  for (const [id, entry] of Object.entries(assets.audio)) {
+    for (const src of getAudioAssetSources(entry)) {
+      if (isPhysicalFile(src)) {
+        const norm = normalizeRel(src);
+        allRegisteredFilesSet.add(norm);
+        if (usedAudioIds.has(id)) requiredFilesSet.add(norm);
+      }
+    }
+  }
+
+  const requiredAssetFiles = [...requiredFilesSet].sort();
+  const unusedAssetFiles = [...allRegisteredFilesSet]
+    .filter((f) => !requiredFilesSet.has(f))
+    .sort();
+  const orphanSceneRefs = Object.keys(bundle.scenes)
+    .filter((ref) => !usedSceneRefs.has(ref))
+    .sort();
+
+  return {
+    usedSceneRefs,
+    orphanSceneRefs,
+    usedBackgroundIds,
+    usedCutsceneIds,
+    usedAudioIds,
+    usedCharacterIds,
+    usedExpressionsByCharacter,
+    requiredAssetFiles,
+    unusedAssetFiles,
+    totalRegisteredFiles: allRegisteredFilesSet.size
+  };
+}
+
+/**
+ * Produces a clean, minimal `StoryBundle` containing ONLY scenes and asset
+ * registry entries actually referenced by the story graph.
+ */
+export function pruneBundleForExport(bundle: StoryBundle): {
+  bundle: StoryBundle;
+  report: RequiredAssetsReport;
+} {
+  const report = analyzeRequiredAssets(bundle);
+  const { assets } = bundle.project;
+
+  const backgrounds: typeof assets.backgrounds = {};
+  for (const id of report.usedBackgroundIds) {
+    if (assets.backgrounds[id]) backgrounds[id] = assets.backgrounds[id]!;
+  }
+
+  const cutscenes: typeof assets.cutscenes = {};
+  for (const id of report.usedCutsceneIds) {
+    if (assets.cutscenes[id]) cutscenes[id] = assets.cutscenes[id]!;
+  }
+
+  const audio: typeof assets.audio = {};
+  for (const id of report.usedAudioIds) {
+    if (assets.audio[id]) audio[id] = assets.audio[id]!;
+  }
+
+  const characters: typeof assets.characters = {};
+  for (const charId of report.usedCharacterIds) {
+    const orig = assets.characters[charId];
+    if (!orig) continue;
+    const usedExprs = report.usedExpressionsByCharacter[charId] ?? new Set<string>();
+    const expressions: typeof orig.expressions = {};
+    for (const exprKey of usedExprs) {
+      if (orig.expressions[exprKey]) {
+        expressions[exprKey] = orig.expressions[exprKey]!;
+      }
+    }
+    characters[charId] = {
+      ...orig,
+      expressions
+    };
+  }
+
+  const scenes: Record<string, SceneFile> = {};
+  for (const ref of [...report.usedSceneRefs].sort()) {
+    if (bundle.scenes[ref]) {
+      scenes[ref] = bundle.scenes[ref]!;
+    }
+  }
+
+  return {
+    bundle: {
+      project: {
+        ...bundle.project,
+        assets: {
+          backgrounds,
+          characters,
+          cutscenes,
+          audio
+        }
+      },
+      graph: bundle.graph,
+      scenes
+    },
+    report
+  };
+}

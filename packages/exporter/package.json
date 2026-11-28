@@ -1,0 +1,43 @@
+{
+  "name": "@branchcut/exporter",
+  "version": "0.1.0",
+  "description": "Universal multi-project workspace manager and clean release exporter for BranchCut (Web Standalone + Stage 2 Godot 4 plugin architecture)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "branchcut-export": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build:runtime": "vite build --config vite.config.runtime.ts",
+    "build:lib": "tsc -p tsconfig.json",
+    "build": "npm run build:runtime && npm run build:lib",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "export": "node dist/cli.js"
+  },
+  "dependencies": {
+    "@branchcut/core": "*",
+    "@branchcut/player": "*",
+    "fflate": "^0.8.3",
+    "lucide-react": "^0.483.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.1.1"
+  }
+}
