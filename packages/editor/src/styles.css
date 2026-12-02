@@ -1637,6 +1637,18 @@ body,
   border: 1px solid rgba(148, 163, 184, 0.14);
 }
 
+.ed-retry-timeline-switch {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ed-retry-timeline-switch .ed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .ed-retry-inline-edit textarea {
   width: 100%;
   padding: 6px 8px;

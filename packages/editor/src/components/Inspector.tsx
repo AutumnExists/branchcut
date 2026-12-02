@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   getAudioAssetKind,
   getAudioAssetLabel,
@@ -681,9 +681,25 @@ export const Inspector: React.FC<InspectorProps> = ({
     });
   };
 
+  const [timelineTargetState, setTimelineTargetState] = useState<{
+    nodeId: string;
+    target: "main" | "retry";
+  }>({ nodeId: "", target: "main" });
+  const timelineTarget =
+    timelineTargetState.nodeId === selectedNode.id ? timelineTargetState.target : "main";
+  const setTimelineTarget = (target: "main" | "retry") =>
+    setTimelineTargetState({ nodeId: selectedNode.id, target });
+
+  const retrySceneRef =
+    selectedNode.type === "ending" && selectedNode.onRetryFromGameOver
+      ? selectedNode.onRetryFromGameOver.sceneRef
+      : null;
+  const retrySceneEditable = !!(retrySceneRef && bundle.scenes[retrySceneRef]);
   const activeSceneRef =
     selectedNode.type === "scene" || selectedNode.type === "ending"
-      ? selectedNode.sceneRef
+      ? timelineTarget === "retry" && retrySceneEditable
+        ? retrySceneRef!
+        : selectedNode.sceneRef
       : null;
   const activeScene = activeSceneRef ? bundle.scenes[activeSceneRef] : null;
 
@@ -1347,31 +1363,38 @@ export const Inspector: React.FC<InspectorProps> = ({
                   <span className="ed-field-label">
                     첫 번째 대사 빠른 편집 ({selectedNode.onRetryFromGameOver.sceneRef})
                   </span>
-                  {(() => {
-                    const retryRef = selectedNode.onRetryFromGameOver!.sceneRef;
-                    const retryScene = bundle.scenes[retryRef]!;
-                    const firstBeat = retryScene.beats[0];
-                    if (!firstBeat || firstBeat.type !== "vn") return null;
-                    return (
-                      <textarea
-                        rows={2}
-                        value={firstBeat.text}
-                        onChange={(e) =>
-                          updateScene(retryRef, (s) => ({
-                            ...s,
-                            beats: s.beats.map((b, i) =>
-                              i === 0 && b.type === "vn"
-                                ? { ...b, text: e.target.value }
-                                : b
-                            )
-                          }))
-                        }
-                      />
-                    );
-                  })()}
-                </div>
-              )}
-          </div>
+                   {(() => {
+                     const retryRef = selectedNode.onRetryFromGameOver!.sceneRef;
+                     const retryScene = bundle.scenes[retryRef]!;
+                     const firstBeat = retryScene.beats[0];
+                     if (!firstBeat || firstBeat.type !== "vn") return null;
+                     return (
+                       <textarea
+                         rows={2}
+                         value={firstBeat.text}
+                         onChange={(e) =>
+                           updateScene(retryRef, (s) => ({
+                             ...s,
+                             beats: s.beats.map((b, i) =>
+                               i === 0 && b.type === "vn"
+                                 ? { ...b, text: e.target.value }
+                                 : b
+                             )
+                           }))
+                         }
+                       />
+                     );
+                   })()}
+                   <button
+                     type="button"
+                     className="ed-btn ed-btn-xs ed-btn-full"
+                     onClick={() => setTimelineTarget("retry")}
+                   >
+                     <RotateCcw size={12} /> 타임라인에서 이 재시도 씬 전체 편집
+                   </button>
+                 </div>
+               )}
+           </div>
 
           <div className="ed-insp-section">
             <h3 className="ed-insp-heading">Stage Snapshot (자동 상속 + 오버라이드)</h3>
@@ -1478,6 +1501,26 @@ export const Inspector: React.FC<InspectorProps> = ({
             </h3>
             <span className="ed-scene-ref">{activeSceneRef}</span>
           </div>
+          {retrySceneEditable && (
+            <div className="ed-retry-timeline-switch">
+              <button
+                type="button"
+                className={`ed-btn ed-btn-xs ${timelineTarget === "main" ? "ed-btn-active" : ""}`}
+                onClick={() => setTimelineTarget("main")}
+              >
+                본편 씬
+              </button>
+              <button
+                type="button"
+                className={`ed-btn ed-btn-xs ed-btn-gameover ${
+                  timelineTarget === "retry" ? "ed-btn-active" : ""
+                }`}
+                onClick={() => setTimelineTarget("retry")}
+              >
+                <RotateCcw size={12} /> 재시도 씬
+              </button>
+            </div>
+          )}
 
           <div className="ed-beat-add-bar">
             <button type="button" className="ed-btn ed-btn-xs" onClick={() => addBeat("vn")}>
