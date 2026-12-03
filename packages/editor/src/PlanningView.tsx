@@ -262,7 +262,14 @@ export function PlanningView({
     }
   }
   function change(patch: Partial<Data>) {
-    setHistory((h) => [...h.slice(-99), snapshot(latest.current)]);
+    if (
+      Object.entries(patch).every(
+        ([key, value]) => latest.current[key as keyof Data] === value,
+      )
+    )
+      return;
+    const previous = snapshot(latest.current);
+    setHistory((h) => [...h.slice(-99), previous]);
     setFuture([]);
     dirty.current = true;
     setStatus("미저장");
