@@ -6,6 +6,7 @@ import {
   getImageAssetLabel,
   getImageAssetPath,
   getImageAssetTags,
+  outgoingTargets,
   resolveStaticStageAtNode,
   type Beat,
   type BranchNode,
@@ -58,6 +59,7 @@ export interface InspectorProps {
   onOpenAssetLibrary: (req: AssetLibraryOpenRequest) => void;
   readOnly?: boolean;
   onNavigateChapter?: (id: string) => void;
+  onNavigateNode?: (chapterId: string, nodeId: string) => void;
 }
 
 const TRANSITIONS: TransitionType[] = ["none", "fade", "flash", "shake", "wipe_left"];
@@ -90,7 +92,8 @@ export const Inspector: React.FC<InspectorProps> = ({
   onDeleteNode,
   onOpenAssetLibrary,
   readOnly = false,
-  onNavigateChapter
+  onNavigateChapter,
+  onNavigateNode
 }) => {
   const selectedNode: GraphNode | null = useMemo(
     () => bundle.graph.nodes.find((n) => n.id === selectedNodeId) ?? null,
@@ -775,8 +778,15 @@ export const Inspector: React.FC<InspectorProps> = ({
     return <aside className="ed-inspector"><h3>외부 챕터 · 읽기 전용</h3><strong>{selectedNode.title}</strong><p>{chapter?.title}</p><button className="ed-btn" onClick={() => selectedNode.chapterId && onNavigateChapter?.(selectedNode.chapterId)}>{chapter?.title} 디테일로 이동</button></aside>;
   }
 
+  const renderTargetOptions = () => (bundle.graph.chapters ?? []).map((chapter) => (
+    <optgroup key={chapter.id} label={chapter.title}>
+      {bundle.graph.nodes.filter((node) => node.chapterId === chapter.id && node.id !== selectedNode.id).map((node) => <option key={node.id} value={node.id}>{node.title} ({node.id})</option>)}
+    </optgroup>
+  ));
+
   return (
     <aside className="ed-inspector">
+      {selectedNode.chapterId && bundle.graph.nodes.some((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)) && <div className="ed-insp-section"><h3>다른 챕터에서 진입</h3>{bundle.graph.nodes.filter((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)).map((source) => <button key={source.id} className="ed-btn ch-link" onClick={() => source.chapterId && onNavigateNode?.(source.chapterId, source.id)}>{bundle.graph.chapters?.find((ch) => ch.id === source.chapterId)?.title}: {source.title}</button>)}</div>}
       {/* Node Header */}
       <div className="ed-insp-section">
         <div className="ed-insp-top-row">
@@ -846,13 +856,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                 }))
               }
             >
-              {bundle.graph.nodes
-                .filter((n) => n.id !== selectedNode.id)
-                .map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {n.title} ({n.id})
-                  </option>
-                ))}
+              {renderTargetOptions()}
             </select>
           </label>
         )}
@@ -1046,13 +1050,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                     }))
                   }
                 >
-                  {bundle.graph.nodes
-                    .filter((n) => n.id !== selectedNode.id)
-                    .map((n) => (
-                      <option key={n.id} value={n.id}>
-                        → {n.title} ({n.id})
-                      </option>
-                    ))}
+                  {renderTargetOptions()}
                 </select>
               </div>
             ))}
@@ -1096,13 +1094,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                 }))
               }
             >
-              {bundle.graph.nodes
-                .filter((n) => n.id !== selectedNode.id)
-                .map((n) => (
-                  <option key={n.id} value={n.id}>
-                    → {n.title} ({n.id})
-                  </option>
-                ))}
+              {renderTargetOptions()}
             </select>
           </label>
         </div>
@@ -1172,13 +1164,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                       }))
                     }
                   >
-                    {bundle.graph.nodes
-                      .filter((n) => n.id !== selectedNode.id)
-                      .map((n) => (
-                        <option key={n.id} value={n.id}>
-                          → {n.title} ({n.id})
-                        </option>
-                      ))}
+                    {renderTargetOptions()}
                   </select>
 
                   {/* v0.2 Conditional Choice Exposure */}

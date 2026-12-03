@@ -856,6 +856,7 @@ export const App: React.FC = () => {
           onDeleteNode={currentChapterId && bundle.graph.nodes.find((n) => n.id === selectedNodeId)?.chapterId !== currentChapterId ? () => {} : handleDeleteNode}
           readOnly={Boolean(currentChapterId && bundle.graph.nodes.find((n) => n.id === selectedNodeId)?.chapterId !== currentChapterId)}
           onNavigateChapter={(id) => setCurrentChapterId(id)}
+          onNavigateNode={(chapterId, nodeId) => { setCurrentChapterId(chapterId); setSelectedNodeId(nodeId); }}
           onOpenAssetLibrary={(req) => setAssetLibraryReq(req)}
         />
       </div></>}
