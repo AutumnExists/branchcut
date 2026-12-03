@@ -1045,6 +1045,19 @@ export function PlanningView({
         ) {
           e.preventDefault();
           e.stopPropagation();
+          return;
+        }
+        const node = (e.target as HTMLElement).closest<HTMLElement>(
+          ".react-flow__node",
+        );
+        if (!composing.current && node && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          e.stopPropagation();
+          const id = node.dataset.id;
+          if (id) {
+            if (overview) setScope(id);
+            else setSelected(id);
+          }
         }
       }}
     >
