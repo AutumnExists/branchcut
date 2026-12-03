@@ -1008,6 +1008,15 @@ export function PlanningView({
           e.stopPropagation();
         }
       }}
+      onClickCapture={(e) => {
+        if (
+          composing.current &&
+          (e.target as HTMLElement).closest("button, select")
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       onKeyDownCapture={(e) => {
         if (
           composing.current &&
@@ -1203,6 +1212,12 @@ export function PlanningView({
               setHistory([]);
               setFuture([]);
               dirty.current = false;
+              setRecovery(null);
+              try {
+                localStorage.removeItem(recoveryKey);
+              } catch {
+                /* downloaded copy remains available */
+              }
               setStatus("외부 변경 반영됨");
             }}
           >
