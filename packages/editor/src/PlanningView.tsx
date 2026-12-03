@@ -417,11 +417,30 @@ export function PlanningView({
       },
     };
   });
+  const detailRowHeights: number[] = [];
+  visible.forEach((c, i) => {
+    const shownOptions = c.options.filter(
+      (o) => !["실패", "결말"].includes(byId.get(o.target)?.kind || ""),
+    );
+    const optionLines = shownOptions.reduce(
+      (sum, option) => sum + Math.max(1, Math.ceil(option.text.length / 22)),
+      0,
+    );
+    const height = c.kind === "선택" ? 85 + optionLines * 18 + 55 : 105;
+    const row = Math.floor(i / 2);
+    detailRowHeights[row] = Math.max(detailRowHeights[row] || 0, height + 50);
+  });
+  const detailRowTops: number[] = [];
+  detailRowHeights.forEach((height, row) => {
+    detailRowTops[row] = row
+      ? detailRowTops[row - 1]! + detailRowHeights[row - 1]!
+      : 20;
+  });
   const detailNodes: Node[] = visible.map((c, i) => ({
     id: c.id,
     position: data.layout[c.id] ?? {
-      x: 100 + (c.route && c.route !== "공통" ? 290 : 0),
-      y: i * 120,
+      x: 40 + (i % 2) * 350,
+      y: detailRowTops[Math.floor(i / 2)]!,
     },
     data: {
       label: (
@@ -542,7 +561,9 @@ export function PlanningView({
         target,
         label: overview
           ? `${groupedExits.get(`${source}:${target}`) || 1}개 출구${Math.abs(groupIds.indexOf(source) - groupIds.indexOf(target)) > 1 ? " · 지름길" : ""}`
-          : e.label || undefined,
+          : e.label
+            ? `${e.label.slice(0, 18)}${e.label.length > 18 ? "…" : ""}`
+            : undefined,
         markerEnd: { type: MarkerType.ArrowClosed },
         style: { stroke: "#94a3b8" },
         labelStyle: { fill: "#172033" },
