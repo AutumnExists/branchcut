@@ -55,6 +55,35 @@ describe("outline preservation", () => {
     );
     expect(parseOutline(changed).cards[0]!.summary).toBe("수정된 요약");
   });
+  it("preserves a free level-four heading and ignores metadata examples in it", () => {
+    const withNote = source.replace(
+      "##### 사용자 메모\n그대로 유지",
+      "#### 임의 메모\n요약: 필드가 아닌 예시\nstart: missing\ntitle: 다른 제목",
+    );
+    const parsed = parseOutline(withNote);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.startId).toBe("ev_a");
+    expect(parsed.title).toBe("시험");
+    expect(parsed.cards[0]!.summary).toBe("첫 장면");
+    const edited = replaceCardField(
+      withNote,
+      parsed.cards[0]!,
+      "summary",
+      "수정",
+    );
+    expect(edited).toContain(
+      "#### 임의 메모\n요약: 필드가 아닌 예시\nstart: missing",
+    );
+  });
+  it("accepts a UTF-8 BOM before the front matter", () => {
+    expect(parseOutline(`\uFEFF${source}`).errors).toEqual([]);
+    expect(parseOutline(`\uFEFF${source}`).startId).toBe("ev_a");
+  });
+  it("parses Windows CRLF manuscripts without treating the front matter as missing", () => {
+    const parsed = parseOutline(source.replaceAll("\n", "\r\n"));
+    expect(parsed.errors).toEqual([]);
+    expect(validateOutline(parsed)).toEqual([]);
+  });
   it("preserves choice target when wording changes", () => {
     const choice = parseOutline(source).cards[1]!;
     const changed = replaceOption(source, choice, {

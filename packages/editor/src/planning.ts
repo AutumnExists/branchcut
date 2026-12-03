@@ -29,19 +29,26 @@ const optionLine = /^- \{#([A-Za-z][\w-]*)\} (.*?) -> ([A-Za-z][\w-]*|\?)\s*$/;
 export const newId = (prefix: string) =>
   `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
 export function parseOutline(source: string): Outline {
-  const lines = source.split("\n"),
+  const lines = source.split("\n").map((line) => line.replace(/\r$/, "")),
     cards: OutlineCard[] = [],
     errors: string[] = [];
+  if (lines[0]?.startsWith("\uFEFF")) lines[0] = lines[0].slice(1);
   let act = "",
     group = "",
-    current: OutlineCard | undefined;
+    current: OutlineCard | undefined,
+    inFreeSection = false;
   let title = "",
     startId = "";
   const seen = new Set<string>();
+  const frontEnd = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
+  if (frontEnd < 0) errors.push("YAML 머리말 구분선 없음");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    if (line.startsWith("title: ") && !title) title = line.slice(7).trim();
-    if (line.startsWith("start: ") && !startId) startId = line.slice(7).trim();
+    if (i > 0 && i < frontEnd) {
+      if (line.startsWith("title: ") && !title) title = line.slice(7).trim();
+      if (line.startsWith("start: ") && !startId)
+        startId = line.slice(7).trim();
+    }
     const actMatch = line.match(/^## (.+?) \{#([A-Za-z][\w-]*)\}\s*$/);
     const groupMatch = line.match(/^### (.+?) \{#([A-Za-z][\w-]*)\}\s*$/);
     const head = line.match(cardHead);
@@ -49,12 +56,14 @@ export function parseOutline(source: string): Outline {
       if (current) current.end = i;
       act = actMatch[2]!;
       group = "";
+      inFreeSection = false;
       if (seen.has(act)) errors.push(`${i + 1}행 중복 ID: ${act}`);
       seen.add(act);
     }
     if (groupMatch) {
       if (current) current.end = i;
       group = groupMatch[2]!;
+      inFreeSection = false;
       if (seen.has(group)) errors.push(`${i + 1}행 중복 ID: ${group}`);
       seen.add(group);
     }
@@ -75,19 +84,17 @@ export function parseOutline(source: string): Outline {
         end: lines.length,
       };
       cards.push(current);
+      inFreeSection = false;
       if (seen.has(current.id))
         errors.push(`${i + 1}행 중복 ID: ${current.id}`);
       seen.add(current.id);
       continue;
     }
-    if (/^#### /.test(line) && !head)
+    if (/^#### (사건|선택|결말|실패):?/.test(line) && !head)
       errors.push(`${i + 1}행 카드 제목 형식 오류`);
     if (!current) continue;
-    if (/^##### /.test(line)) continue;
-    const ownSection = !lines
-      .slice(current.start + 1, i)
-      .some((entry) => /^##### /.test(entry));
-    if (!ownSection) continue;
+    if (/^#{4,} /.test(line)) inFreeSection = true;
+    if (inFreeSection) continue;
     if (line.startsWith("요약: ")) current.summary = line.slice(4);
     if (line.startsWith("등장: ")) current.cast = line.slice(4);
     if (line.startsWith("경로: ")) current.route = line.slice(4);
@@ -103,7 +110,7 @@ export function parseOutline(source: string): Outline {
     }
   }
   if (current) current.end = lines.length;
-  if (!source.includes("outlineVersion: 1"))
+  if (frontEnd < 0 || !lines.slice(1, frontEnd).includes("outlineVersion: 1"))
     errors.push("지원하지 않거나 없는 outlineVersion");
   if (!startId) errors.push("시작 ID 없음");
   return { title, startId, cards, errors };
@@ -123,7 +130,9 @@ export function replaceCardField(
     const label = (
       { summary: "요약", cast: "등장", route: "경로", next: "다음" } as const
     )[field];
-    const noteStart = section.findIndex((line) => /^##### /.test(line));
+    const noteStart = section.findIndex(
+      (line, i) => i > 0 && /^#{4,} /.test(line),
+    );
     const index = section.findIndex(
       (line, i) =>
         (noteStart < 0 || i < noteStart) && line.startsWith(`${label}: `),
@@ -141,7 +150,7 @@ export function replaceOption(
 ): string {
   const lines = source.split("\n");
   const noteStart = lines.findIndex(
-    (line, i) => i >= card.start && i < card.end && /^##### /.test(line),
+    (line, i) => i > card.start && i < card.end && /^#{4,} /.test(line),
   );
   const index = lines.findIndex(
     (line, i) =>

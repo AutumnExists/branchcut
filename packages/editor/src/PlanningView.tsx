@@ -128,7 +128,9 @@ export function PlanningView({
   const latest = useRef(data),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     dirty = useRef(false),
-    saving = useRef(false);
+    saving = useRef(false),
+    composing = useRef(false),
+    compositionEndTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   latest.current = data;
   const url = `/__branchcut/projects/${encodeURIComponent(projectId)}/planning`;
   const recoveryKey = `branchcut_planning_recovery_${projectId}`;
@@ -299,7 +301,7 @@ export function PlanningView({
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing) return;
+      if (e.isComposing || composing.current) return;
       if (e.ctrlKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void save();
@@ -484,8 +486,8 @@ export function PlanningView({
   useEffect(() => {
     if (!flow) return;
     const onResize = () => {
-      requestAnimationFrame(() =>
-        void flow.fitView({ padding: 0.15, maxZoom: 1, duration: 0 }),
+      requestAnimationFrame(
+        () => void flow.fitView({ padding: 0.15, maxZoom: 1, duration: 0 }),
       );
     };
     window.addEventListener("resize", onResize);
@@ -671,7 +673,7 @@ export function PlanningView({
     let inNotes = false;
     for (let i = 1; i < section.length; i++) {
       const line = section[i]!;
-      if (/^##### /.test(line)) inNotes = true;
+      if (/^#{4,} /.test(line)) inNotes = true;
       if (!inNotes)
         section[i] = line
           .replace(/^다음: .+$/, "다음: ?")
@@ -712,7 +714,11 @@ export function PlanningView({
     if (!card || card.kind !== "선택" || parseErrors.length) return;
     const lines = data.outline.split("\n");
     let last = -1;
-    for (let i = card.start + 1; i < card.end; i++)
+    for (
+      let i = card.start + 1;
+      i < card.end && !/^#{4,} /.test(lines[i] || "");
+      i++
+    )
       if (lines[i]?.startsWith("- {#")) last = i;
     lines.splice(
       last >= 0 ? last + 1 : card.start + 1,
@@ -772,7 +778,7 @@ export function PlanningView({
     section[0] = `#### ${kind}: ${card.title} {#${card.id}}`;
     let inNotes = false;
     const filtered = section.filter((line) => {
-      if (/^##### /.test(line)) inNotes = true;
+      if (/^#{4,} /.test(line)) inNotes = true;
       return (
         inNotes || (!line.startsWith("다음: ") && !line.startsWith("- {#"))
       );
@@ -974,7 +980,37 @@ export function PlanningView({
     setStatus("대본 저장됨 · 연결별 검토 필요");
   }
   return (
-    <div className="plan-root">
+    <div
+      className="plan-root"
+      onCompositionStart={() => {
+        if (compositionEndTimer.current)
+          clearTimeout(compositionEndTimer.current);
+        composing.current = true;
+      }}
+      onCompositionEnd={() => {
+        compositionEndTimer.current = setTimeout(() => {
+          composing.current = false;
+        }, 100);
+      }}
+      onPointerDownCapture={(e) => {
+        if (
+          composing.current &&
+          (e.target as HTMLElement).closest("button, select")
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onKeyDownCapture={(e) => {
+        if (
+          composing.current &&
+          (e.target as HTMLElement).closest("button, select")
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+    >
       <header className="plan-toolbar">
         <b>{parsed.title || projectId} · 스토리 설계</b>
         <span>{status}</span>
