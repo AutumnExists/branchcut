@@ -20,10 +20,14 @@ export interface StoryNodeData extends Record<string, unknown> {
   beatCount?: number;
   errorCount: number;
   warningCount: number;
+  chapterTitle?: string;
+  chapterColor?: string;
+  external?: boolean;
+  inbound?: string[];
 }
 
 export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
-  const { node, isStart, beatCount, errorCount, warningCount } =
+  const { node, isStart, beatCount, errorCount, warningCount, chapterTitle, chapterColor, external, inbound } =
     data as StoryNodeData;
 
   const variant =
@@ -41,7 +45,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
 
   return (
     <div
-      className={`ed-node ed-node-${variant} ${selected ? "ed-node-selected" : ""}`}
+      className={`ed-node ed-node-${variant} ${selected ? "ed-node-selected" : ""} ${external ? "ed-node-external" : ""}`}
     >
       <Handle
         type="target"
@@ -68,7 +72,8 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
             ? "GAME OVER"
             : "ENDING"}
         </span>
-        {node.chapter && <span className="ed-node-chapter">{node.chapter}</span>}
+        {chapterTitle && <span className="ed-node-chapter" style={{ color: chapterColor }}>{chapterTitle}</span>}
+        {external && <span className="ed-node-chapter">외부 챕터 · 읽기 전용</span>}
         {effectCount > 0 && (
           <span className="ed-node-effect-pill" title={`파라미터 연산 ${effectCount}개`}>
             <Zap size={9} /> {effectCount}
@@ -92,6 +97,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
       </div>
 
       <div className="ed-node-body">
+        {!external && inbound && inbound.length > 0 && <div className="ed-node-inbound">← {inbound[0]}{inbound.length > 1 ? ` 외 ${inbound.length - 1}곳` : ""}에서 진입</div>}
         <div className="ed-node-title">{node.title}</div>
         <div className="ed-node-meta">
           <span className="ed-node-id">{node.id}</span>
@@ -108,7 +114,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
             )}
         </div>
 
-        {node.type === "branch" && (
+        {!external && node.type === "branch" && (
           <div className="ed-node-choices">
             {node.choices.length === 0 ? (
               <div className="ed-node-choice-empty">선택지 없음 (우측에서 추가)</div>
@@ -131,7 +137,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
           </div>
         )}
 
-        {node.type === "condition" && (
+        {!external && node.type === "condition" && (
           <div className="ed-node-choices">
             {node.rules.map((r, i) => (
               <div key={r.id} className="ed-node-choice-row ed-node-rule-row">
@@ -159,7 +165,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
         )}
       </div>
 
-      {node.type === "scene" && (
+      {!external && node.type === "scene" && (
         <Handle
           type="source"
           id="next"

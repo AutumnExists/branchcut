@@ -14,6 +14,7 @@ import {
 } from "@xyflow/react";
 import {
   detectBackEdgeIds,
+  outgoingTargets,
   MemoryStorageAdapter,
   validateBundle,
   type BranchNode,
@@ -47,7 +48,7 @@ import {
 } from "./components/AssetLibraryModal.js";
 import { ProjectsModal } from "./components/ProjectsModal.js";
 import { ExportModal } from "./components/ExportModal.js";
-import { PlanningView } from "./PlanningView.js";
+import { ChapterBoard } from "./ChapterBoard.js";
 import {
   createWorkspaceProject,
   copyWorkspaceProject,
@@ -104,7 +105,8 @@ export const App: React.FC = () => {
   );
   const [projectsModalOpen, setProjectsModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
-  const [planningOpen, setPlanningOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"chapters" | "game" | "characters" | "assets">("chapters");
+  const [currentChapterId, setCurrentChapterId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     initialBundle.graph.startNodeId
   );
@@ -271,7 +273,11 @@ export const App: React.FC = () => {
   }, [validation.issues]);
 
   const rfNodes: Node<StoryNodeData>[] = useMemo(() => {
-    return bundle.graph.nodes.map((node, index) => {
+    const local = currentChapterId ? bundle.graph.nodes.filter((node) => node.chapterId === currentChapterId) : bundle.graph.nodes;
+    const externalIds = new Set(currentChapterId ? local.flatMap(outgoingTargets).filter((id) => bundle.graph.nodes.some((node) => node.id === id && node.chapterId !== currentChapterId)) : []);
+    const visible = [...local, ...bundle.graph.nodes.filter((node) => externalIds.has(node.id))];
+    const chapterById = new Map(bundle.graph.chapters?.map((ch) => [ch.id, ch]) ?? []);
+    return visible.map((node, index) => {
       const counts = issueCountsByNode.get(node.id) ?? { errors: 0, warnings: 0 };
       const beatCount =
         node.type === "scene" || node.type === "ending"
@@ -282,16 +288,21 @@ export const App: React.FC = () => {
         type: "storyNode",
         position: dragPositions[node.id] ?? node.position ?? { x: index * 280, y: 120 },
         selected: node.id === selectedNodeId,
+        draggable: !(currentChapterId && node.chapterId !== currentChapterId),
         data: {
           node,
           isStart: node.id === bundle.graph.startNodeId,
           beatCount,
           errorCount: counts.errors,
-          warningCount: counts.warnings
+          warningCount: counts.warnings,
+          chapterTitle: chapterById.get(node.chapterId ?? "")?.title,
+          chapterColor: chapterById.get(node.chapterId ?? "")?.color,
+          external: Boolean(currentChapterId && node.chapterId !== currentChapterId),
+          inbound: currentChapterId ? bundle.graph.nodes.filter((source) => source.chapterId !== currentChapterId && outgoingTargets(source).includes(node.id)).map((source) => chapterById.get(source.chapterId ?? "")?.title ?? source.chapterId ?? "?") : []
         }
       };
     });
-  }, [bundle, dragPositions, issueCountsByNode, selectedNodeId]);
+  }, [bundle, dragPositions, issueCountsByNode, selectedNodeId, currentChapterId]);
 
   const rfEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
@@ -386,12 +397,14 @@ export const App: React.FC = () => {
         }
       }
     }
+    if (currentChapterId) return edges.filter((edge) => bundle.graph.nodes.find((node) => node.id === edge.source)?.chapterId === currentChapterId);
     return edges;
-  }, [bundle.graph]);
+  }, [bundle.graph, currentChapterId]);
 
   const handleConnect = useCallback(
     (conn: Connection) => {
       if (!conn.source || !conn.target || conn.source === conn.target) return;
+      if (currentChapterId && bundle.graph.nodes.find((node) => node.id === conn.source)?.chapterId !== currentChapterId) return;
       commit((prev) => ({
         ...prev,
         graph: {
@@ -426,7 +439,7 @@ export const App: React.FC = () => {
         }
       }));
     },
-    [commit]
+    [commit, currentChapterId, bundle.graph.nodes]
   );
 
   const handleNodesChange = useCallback((changes: NodeChange<Node<StoryNodeData>>[]) => {
@@ -445,6 +458,7 @@ export const App: React.FC = () => {
 
   const handleNodeDragStop: OnNodeDrag<Node<StoryNodeData>> = useCallback(
     (_event, dragged) => {
+      if (currentChapterId && bundle.graph.nodes.find((node) => node.id === dragged.id)?.chapterId !== currentChapterId) return;
       setDragPositions((prev) => {
         const next = { ...prev };
         delete next[dragged.id];
@@ -468,7 +482,7 @@ export const App: React.FC = () => {
         }
       }));
     },
-    [commit]
+    [commit, currentChapterId, bundle.graph.nodes]
   );
 
   const handleAddNode = useCallback(
@@ -575,7 +589,7 @@ export const App: React.FC = () => {
           ...prev,
           graph: {
             ...prev.graph,
-            nodes: [...prev.graph.nodes, newNode]
+            nodes: [...prev.graph.nodes, { ...newNode, chapterId: currentChapterId ?? prev.graph.chapters?.[0]?.id }]
           },
           scenes
         };
@@ -583,7 +597,7 @@ export const App: React.FC = () => {
 
       setSelectedNodeId(id);
     },
-    [bundle.graph.nodes, commit]
+    [bundle.graph.nodes, commit, currentChapterId]
   );
 
   const handleDeleteNode = useCallback(
@@ -735,10 +749,9 @@ export const App: React.FC = () => {
     }));
   };
 
-  if (planningOpen && activeWorkspaceProjectId) return <PlanningView projectId={activeWorkspaceProjectId} onClose={() => setPlanningOpen(false)} />;
   return (
     <div className="ed-root">
-      <div className="plan-entry"><button className="ed-btn" disabled={!activeWorkspaceProjectId} onClick={() => setPlanningOpen(true)}>스토리 설계</button><span>상세 대본 · 게임 구성 · 미리보기/내보내기</span></div>
+      <nav className="ch-tabs"><button onClick={() => { setActiveTab("chapters"); setCurrentChapterId(null); }}>챕터 설정</button><button onClick={() => { setActiveTab("game"); setCurrentChapterId(null); }}>게임 구성</button><button onClick={() => setActiveTab("characters")}>등장 인물</button><button onClick={() => setActiveTab("assets")}>컷신 에셋</button></nav>
       <Toolbar
         projectTitle={bundle.project.title}
         sourceLabel={sourceLabel}
@@ -791,7 +804,8 @@ export const App: React.FC = () => {
         }}
       />
 
-      <div className="ed-workspace">
+      {activeTab === "chapters" && !currentChapterId ? <ChapterBoard bundle={bundle} onUpdate={commit} onOpen={(id) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(null); }} onSelectNode={(id, nodeId) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(nodeId); }} /> : activeTab === "characters" || activeTab === "assets" ? <AssetLibraryModal key={activeTab} embedded bundle={bundle} initialTab={activeTab === "characters" ? "characters" : "backgrounds"} resolveAssetUrl={resolveAssetUrl} assetSizeMap={assetSizeMap} hasLocalDir={Boolean(activeWorkspaceProjectId || dirHandle)} onRegisterAssetFile={handleRegisterAssetFile} onUpdateBundle={commit} onJumpToNode={(id) => { setActiveTab("game"); setCurrentChapterId(null); setSelectedNodeId(id); }} onNotify={flashToast} onClose={() => setActiveTab("game")} /> : <><div className="ed-workspace">
+        {currentChapterId && <div className="ch-breadcrumb"><button onClick={() => { setCurrentChapterId(null); setActiveTab("chapters"); }}>← 챕터 설정</button><select value={currentChapterId} onChange={(e) => { setCurrentChapterId(e.target.value); setSelectedNodeId(null); }}>{bundle.graph.chapters?.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></div>}
         <div className="ed-canvas-wrap">
           <ReactFlow
             nodes={rfNodes}
@@ -800,6 +814,7 @@ export const App: React.FC = () => {
             fitView
             fitViewOptions={{ padding: 0.2 }}
             onNodeClick={(_e, node) => setSelectedNodeId(node.id)}
+            onNodeDoubleClick={(_e, node) => { const target = bundle.graph.nodes.find((n) => n.id === node.id); if (currentChapterId && target?.chapterId !== currentChapterId) { setCurrentChapterId(target?.chapterId ?? null); setSelectedNodeId(node.id); } }}
             onPaneClick={() => setSelectedNodeId(null)}
             onNodesChange={handleNodesChange}
             onNodeDragStop={handleNodeDragStop}
@@ -838,10 +853,12 @@ export const App: React.FC = () => {
           selectedNodeId={selectedNodeId}
           resolveAssetUrl={resolveAssetUrl}
           onUpdateBundle={commit}
-          onDeleteNode={handleDeleteNode}
+          onDeleteNode={currentChapterId && bundle.graph.nodes.find((n) => n.id === selectedNodeId)?.chapterId !== currentChapterId ? () => {} : handleDeleteNode}
+          readOnly={Boolean(currentChapterId && bundle.graph.nodes.find((n) => n.id === selectedNodeId)?.chapterId !== currentChapterId)}
+          onNavigateChapter={(id) => setCurrentChapterId(id)}
           onOpenAssetLibrary={(req) => setAssetLibraryReq(req)}
         />
-      </div>
+      </div></>}
 
       {/* Unified Asset & Character Library Modal */}
       {assetLibraryReq && (

@@ -11,6 +11,7 @@
     "backgrounds": {
       "bg_hallway_smoke": {
         "path": "assets/bg/hallway_smoke.svg",
+        "description": "도입부의 연기 찬 복도 배경.",
         "label": "3층 연기 자욱한 복도",
         "tags": ["3층", "복도"]
       },
@@ -33,6 +34,8 @@
     "characters": {
       "mina": {
         "name": "미나",
+        "role": "주인공",
+        "description": "비상 상황에서 탈출 경로를 찾는 인물.",
         "themeColor": "#38bdf8",
         "scale": 1,
         "offsetY": 0,
@@ -45,7 +48,7 @@
       }
     },
     "cutscenes": {
-      "cg_fall_panel_1": { "path": "assets/cg/fall_p1.svg", "label": "와이어 파단 (상단 컷)" },
+      "cg_fall_panel_1": { "path": "assets/cg/fall_p1.svg", "label": "와이어 파단 (상단 컷)", "description": "엘리베이터 함정 연출의 첫 컷." },
       "cg_fall_panel_2": { "path": "assets/cg/fall_p2.svg", "label": "승강기 추락 (하단 컷)" },
       "cg_cable_snap": { "path": "assets/cg/cable_snap.svg", "label": "엘리베이터 신호 두절" },
       "cg_backdraft": { "path": "assets/cg/backdraft.svg", "label": "방화문 백드래프트" },
@@ -54,7 +57,7 @@
       "cg_clock_panel_2": { "path": "assets/cg/clock_p2.svg", "label": "03:17 시간의 틈 (우)" }
     },
     "audio": {
-      "bgm_alarm": { "src": ["synth:alarm"], "label": "3층 비상 경보음", "kind": "bgm" },
+      "bgm_alarm": { "src": ["synth:alarm"], "label": "3층 비상 경보음", "kind": "bgm", "description": "도입 장면의 긴박한 경보." },
       "bgm_tension": { "src": ["synth:tension"], "label": "비상계단 긴장 테마", "kind": "bgm" },
       "bgm_dawn": { "src": ["synth:dawn"], "label": "새벽 옥상 테마", "kind": "bgm" },
       "sfx_quake": { "src": ["synth:quake"], "label": "지진 굉음", "kind": "sfx" },

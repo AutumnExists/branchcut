@@ -56,6 +56,8 @@ export interface InspectorProps {
   onUpdateBundle: (updater: (prev: StoryBundle) => StoryBundle) => void;
   onDeleteNode: (nodeId: string) => void;
   onOpenAssetLibrary: (req: AssetLibraryOpenRequest) => void;
+  readOnly?: boolean;
+  onNavigateChapter?: (id: string) => void;
 }
 
 const TRANSITIONS: TransitionType[] = ["none", "fade", "flash", "shake", "wipe_left"];
@@ -86,12 +88,18 @@ export const Inspector: React.FC<InspectorProps> = ({
   resolveAssetUrl,
   onUpdateBundle,
   onDeleteNode,
-  onOpenAssetLibrary
+  onOpenAssetLibrary,
+  readOnly = false,
+  onNavigateChapter
 }) => {
   const selectedNode: GraphNode | null = useMemo(
     () => bundle.graph.nodes.find((n) => n.id === selectedNodeId) ?? null,
     [bundle.graph.nodes, selectedNodeId]
   );
+  const [timelineTargetState, setTimelineTargetState] = useState<{
+    nodeId: string;
+    target: "main" | "retry";
+  }>({ nodeId: "", target: "main" });
 
   const bgIds = Object.keys(bundle.project.assets.backgrounds);
   const cgIds = Object.keys(bundle.project.assets.cutscenes);
@@ -681,10 +689,6 @@ export const Inspector: React.FC<InspectorProps> = ({
     });
   };
 
-  const [timelineTargetState, setTimelineTargetState] = useState<{
-    nodeId: string;
-    target: "main" | "retry";
-  }>({ nodeId: "", target: "main" });
   const timelineTarget =
     timelineTargetState.nodeId === selectedNode.id ? timelineTargetState.target : "main";
   const setTimelineTarget = (target: "main" | "retry") =>
@@ -766,6 +770,11 @@ export const Inspector: React.FC<InspectorProps> = ({
     }));
   };
 
+  if (readOnly && selectedNode) {
+    const chapter = bundle.graph.chapters?.find((ch) => ch.id === selectedNode.chapterId);
+    return <aside className="ed-inspector"><h3>외부 챕터 · 읽기 전용</h3><strong>{selectedNode.title}</strong><p>{chapter?.title}</p><button className="ed-btn" onClick={() => selectedNode.chapterId && onNavigateChapter?.(selectedNode.chapterId)}>{chapter?.title} 디테일로 이동</button></aside>;
+  }
+
   return (
     <aside className="ed-inspector">
       {/* Node Header */}
@@ -822,6 +831,8 @@ export const Inspector: React.FC<InspectorProps> = ({
             }
           />
         </label>
+
+        <label className="ed-field"><span>소속 챕터</span><select value={selectedNode.chapterId ?? ""} onChange={(e) => updateNode((n) => ({ ...n, chapterId: e.target.value }))}>{bundle.graph.chapters?.map((ch) => <option key={ch.id} value={ch.id}>{ch.title}</option>)}</select></label>
 
         {selectedNode.type === "scene" && (
           <label className="ed-field">

@@ -3,6 +3,7 @@ import {
   StoryBundleSchema,
   type StoryBundle
 } from "./types.js";
+import { migrateChaptersIfNeeded } from "./chapters.js";
 
 /**
  * Validates and migrates a raw JSON story bundle (v0.1.0 or v0.2.0) to current schemaVersion.
@@ -19,7 +20,7 @@ export function migrateBundle(raw: unknown): StoryBundle {
     };
   }
 
-  return {
+  return migrateChaptersIfNeeded({
     project: {
       ...parsed.project,
       schemaVersion: SCHEMA_VERSION
@@ -29,7 +30,7 @@ export function migrateBundle(raw: unknown): StoryBundle {
       schemaVersion: SCHEMA_VERSION
     },
     scenes: normalizedScenes
-  };
+  });
 }
 
 /**

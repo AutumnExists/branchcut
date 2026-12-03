@@ -72,6 +72,7 @@ export interface AssetLibraryModalProps {
   onNotify: (msg: string) => void;
   onAssetCreated?: (assetId: string, subKey?: string) => void;
   onClose: () => void;
+  embedded?: boolean;
 }
 
 const COLOR_SWATCHES = [
@@ -108,7 +109,8 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   onJumpToNode,
   onNotify,
   onAssetCreated,
-  onClose
+  onClose,
+  embedded = false
 }) => {
   const [tab, setTab] = useState<AssetLibraryTab>(initialTab);
   const [search, setSearch] = useState("");
@@ -684,7 +686,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   };
 
   return (
-    <div className="ed-modal-backdrop" role="dialog" aria-label="통합 에셋 라이브러리">
+    <div className={`ed-modal-backdrop ${embedded ? "ed-lib-embedded" : ""}`} role="dialog" aria-label="통합 에셋 라이브러리">
       <div className="ed-lib-modal">
         {/* Header */}
         <header className="ed-lib-header">
@@ -836,6 +838,8 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                             }
                           />
                         </label>
+                        <label className="ed-field-sm"><span>역할</span><input value={selectedChar.role ?? ""} onChange={(e) => updateChar(selectedCharId, (c) => ({ ...c, role: e.target.value }))} /></label>
+                        <label className="ed-field-sm"><span>캐릭터 설명 / 설정 메모</span><textarea value={selectedChar.description ?? ""} onChange={(e) => updateChar(selectedCharId, (c) => ({ ...c, description: e.target.value }))} /></label>
                         <div className="ed-field-sm">
                           <span>내부 영문 ID</span>
                           <div className="ed-inline-id-row">
@@ -1256,7 +1260,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   ...prev.project.assets,
                                   backgrounds: {
                                     ...prev.project.assets.backgrounds,
-                                    [id]: { path, label: e.target.value, tags }
+                                    [id]: { path, label: e.target.value, tags, description: typeof entry === "string" ? undefined : entry.description }
                                   }
                                 }
                               }
@@ -1280,7 +1284,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   ...prev.project.assets,
                                   backgrounds: {
                                     ...prev.project.assets.backgrounds,
-                                    [id]: { path, label, tags: nextTags }
+                                    [id]: { path, label, tags: nextTags, description: typeof entry === "string" ? undefined : entry.description }
                                   }
                                 }
                               }
@@ -1291,6 +1295,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                           <span className="ed-asset-path">{path}</span>
                           {renderUsagePill({ kind: "background", id })}
                         </div>
+                        <textarea placeholder="용도 / 연출 메모" value={typeof entry === "string" ? "" : entry.description ?? ""} onChange={(e) => onUpdateBundle((prev) => ({ ...prev, project: { ...prev.project, assets: { ...prev.project.assets, backgrounds: { ...prev.project.assets.backgrounds, [id]: { path, label, tags, description: e.target.value } } } } }))} />
                       </div>
                     </div>
                   );
@@ -1383,7 +1388,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   ...prev.project.assets,
                                   cutscenes: {
                                     ...prev.project.assets.cutscenes,
-                                    [id]: { path, label: e.target.value }
+                                    [id]: { path, label: e.target.value, description: typeof entry === "string" ? undefined : entry.description }
                                   }
                                 }
                               }
@@ -1394,6 +1399,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                           <span className="ed-asset-path">{path}</span>
                           {renderUsagePill({ kind: "cutscene", id })}
                         </div>
+                        <textarea placeholder="용도 / 연출 메모" value={typeof entry === "string" ? "" : entry.description ?? ""} onChange={(e) => onUpdateBundle((prev) => ({ ...prev, project: { ...prev.project, assets: { ...prev.project.assets, cutscenes: { ...prev.project.assets.cutscenes, [id]: { path, label, description: e.target.value } } } } }))} />
                       </div>
                     </div>
                   );
@@ -1471,7 +1477,8 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   [id]: {
                                     src: sources,
                                     label,
-                                    kind: e.target.value as AudioKind
+                                    kind: e.target.value as AudioKind,
+                                    description: typeof entry === "string" ? undefined : entry.description
                                   }
                                 }
                               }
@@ -1499,7 +1506,8 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   [id]: {
                                     src: sources,
                                     label: e.target.value,
-                                    kind: kind === "any" ? undefined : kind
+                                    kind: kind === "any" ? undefined : kind,
+                                    description: typeof entry === "string" ? undefined : entry.description
                                   }
                                 }
                               }
@@ -1508,6 +1516,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                         }
                       />
                       <span className="ed-asset-path">{sources[0]}</span>
+                      <input placeholder="용도 / 연출 메모" value={typeof entry === "string" ? "" : entry.description ?? ""} onChange={(e) => onUpdateBundle((prev) => ({ ...prev, project: { ...prev.project, assets: { ...prev.project.assets, audio: { ...prev.project.assets.audio, [id]: { src: sources, label, kind: kind === "any" ? undefined : kind, description: e.target.value } } } } }))} />
                       {renderUsagePill({ kind: "audio", id })}
                       <button
                         type="button"

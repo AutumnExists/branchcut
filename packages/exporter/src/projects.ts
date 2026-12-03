@@ -219,6 +219,8 @@ export function createStarterBundle(id: string, title: string): StoryBundle {
     graph: {
       schemaVersion: "0.2.0",
       startNodeId: "intro",
+      chapters: [{ id: "ch_01", title: "1장: 프롤로그", summary: "이 챕터의 이야기를 요약해 보세요.", color: "#38bdf8", position: { x: 80, y: 140 } }],
+      chapterEdges: [],
       nodes: [
         {
           id: "intro",

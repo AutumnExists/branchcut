@@ -11,6 +11,7 @@ export type Position = z.infer<typeof PositionSchema>;
 export const ImageAssetObjectSchema = z.object({
   path: z.string().min(1),
   label: z.string().optional(),
+  description: z.string().optional(),
   tags: z.array(z.string()).optional()
 });
 export type ImageAssetObject = z.infer<typeof ImageAssetObjectSchema>;
@@ -27,6 +28,7 @@ export type AudioKind = z.infer<typeof AudioKindSchema>;
 export const AudioAssetObjectSchema = z.object({
   src: z.array(z.string().min(1)).min(1),
   label: z.string().optional(),
+  description: z.string().optional(),
   kind: AudioKindSchema.optional()
 });
 export type AudioAssetObject = z.infer<typeof AudioAssetObjectSchema>;
@@ -39,6 +41,8 @@ export type AudioAssetEntry = z.infer<typeof AudioAssetEntrySchema>;
 
 export const CharacterAssetSchema = z.object({
   name: z.string().min(1),
+  role: z.string().optional(),
+  description: z.string().optional(),
   themeColor: z.string().optional(),
   scale: z.number().positive().optional(),
   offsetY: z.number().optional(),
@@ -159,6 +163,7 @@ export const SceneNodeSchema = z.object({
   type: z.literal("scene"),
   title: z.string().min(1),
   chapter: z.string().optional(),
+  chapterId: z.string().optional(),
   sceneRef: z.string().min(1),
   nextNodeId: z.string().min(1),
   effects: z.array(ParameterEffectSchema).optional(),
@@ -171,6 +176,7 @@ export const BranchNodeSchema = z.object({
   type: z.literal("branch"),
   title: z.string().min(1),
   chapter: z.string().optional(),
+  chapterId: z.string().optional(),
   prompt: z.string().min(1),
   stageSnapshot: StageSnapshotSchema.optional(),
   onRetryFromGameOver: RetryCutsceneSchema.optional(),
@@ -193,6 +199,7 @@ export const ConditionNodeSchema = z.object({
   type: z.literal("condition"),
   title: z.string().min(1),
   chapter: z.string().optional(),
+  chapterId: z.string().optional(),
   effects: z.array(ParameterEffectSchema).optional(),
   rules: z.array(ConditionRuleSchema),
   defaultTargetNodeId: z.string().min(1),
@@ -208,6 +215,7 @@ export const EndingNodeSchema = z.object({
   type: z.literal("ending"),
   title: z.string().min(1),
   chapter: z.string().optional(),
+  chapterId: z.string().optional(),
   endingType: EndingTypeSchema,
   endingCode: z.string().min(1),
   sceneRef: z.string().min(1),
@@ -225,9 +233,28 @@ export const GraphNodeSchema = z.discriminatedUnion("type", [
 ]);
 export type GraphNode = z.infer<typeof GraphNodeSchema>;
 
+export const ChapterSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  summary: z.string().optional(),
+  color: z.string().optional(),
+  position: PositionSchema
+});
+export type Chapter = z.infer<typeof ChapterSchema>;
+
+export const ChapterManualEdgeSchema = z.object({
+  id: z.string().min(1),
+  sourceChapterId: z.string().min(1),
+  targetChapterId: z.string().min(1),
+  label: z.string().optional()
+});
+export type ChapterManualEdge = z.infer<typeof ChapterManualEdgeSchema>;
+
 export const StoryGraphSchema = z.object({
   schemaVersion: z.string().min(1),
   startNodeId: z.string().min(1),
+  chapters: z.array(ChapterSchema).optional(),
+  chapterEdges: z.array(ChapterManualEdgeSchema).optional(),
   nodes: z.array(GraphNodeSchema)
 });
 export type StoryGraph = z.infer<typeof StoryGraphSchema>;

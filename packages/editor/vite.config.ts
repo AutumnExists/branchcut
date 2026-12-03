@@ -8,6 +8,7 @@ const REPO_ROOT = path.resolve(__dirname, "../..");
 export default defineConfig({
   plugins: [react(), branchcutWorkspacePlugin(REPO_ROOT)],
   resolve: {
+    dedupe: ["react", "react-dom"],
     alias: {
       "@branchcut/core": path.resolve(__dirname, "../core/src/index.ts"),
       "@branchcut/player/styles.css": path.resolve(__dirname, "../player/src/styles.css"),
