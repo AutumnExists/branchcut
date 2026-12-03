@@ -150,6 +150,13 @@ export async function createWorkspaceProject(
   };
 }
 
+export async function copyWorkspaceProject(sourceId: string, id: string, title?: string): Promise<string> {
+  const res = await fetch(`/__branchcut/projects/${encodeURIComponent(sourceId)}/copy`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, title }) });
+  const data = await res.json() as { id?: string; error?: string };
+  if (!res.ok || !data.id) throw new Error(data.error ?? "프로젝트 복사 실패");
+  return data.id;
+}
+
 export async function saveWorkspaceProject(
   projectId: string,
   bundle: StoryBundle

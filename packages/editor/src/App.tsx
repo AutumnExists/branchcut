@@ -47,8 +47,10 @@ import {
 } from "./components/AssetLibraryModal.js";
 import { ProjectsModal } from "./components/ProjectsModal.js";
 import { ExportModal } from "./components/ExportModal.js";
+import { PlanningView } from "./PlanningView.js";
 import {
   createWorkspaceProject,
+  copyWorkspaceProject,
   fetchWorkspaceInfo,
   loadWorkspaceProject,
   runWorkspaceExport,
@@ -102,6 +104,7 @@ export const App: React.FC = () => {
   );
   const [projectsModalOpen, setProjectsModalOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [planningOpen, setPlanningOpen] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     initialBundle.graph.startNodeId
   );
@@ -732,8 +735,10 @@ export const App: React.FC = () => {
     }));
   };
 
+  if (planningOpen && activeWorkspaceProjectId) return <PlanningView projectId={activeWorkspaceProjectId} onClose={() => setPlanningOpen(false)} />;
   return (
     <div className="ed-root">
+      <div className="plan-entry"><button className="ed-btn" disabled={!activeWorkspaceProjectId} onClick={() => setPlanningOpen(true)}>스토리 설계</button><span>상세 대본 · 게임 구성 · 미리보기/내보내기</span></div>
       <Toolbar
         projectTitle={bundle.project.title}
         sourceLabel={sourceLabel}
@@ -867,6 +872,7 @@ export const App: React.FC = () => {
             await openWorkspaceProjectById(id, false);
           }}
           onCreateProject={handleCreateWorkspaceProject}
+          onCopyProject={async (sourceId, id) => { const copiedId = await copyWorkspaceProject(sourceId, id); const info = await fetchWorkspaceInfo(); setWorkspaceProjects(info.projects); await openWorkspaceProjectById(copiedId, false); }}
           onLoadDemo={handleLoadDemo}
           onClose={() => setProjectsModalOpen(false)}
         />

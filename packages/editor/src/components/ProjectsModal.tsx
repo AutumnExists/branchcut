@@ -9,6 +9,7 @@ export interface ProjectsModalProps {
   activeWorkspaceProjectId: string | null;
   onSelectProject: (projectId: string) => Promise<void>;
   onCreateProject: (id: string, title: string) => Promise<void>;
+  onCopyProject: (sourceId: string, id: string) => Promise<void>;
   onLoadDemo: () => void;
   onClose: () => void;
 }
@@ -20,6 +21,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
   activeWorkspaceProjectId,
   onSelectProject,
   onCreateProject,
+  onCopyProject,
   onLoadDemo,
   onClose
 }) => {
@@ -136,6 +138,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
                         >
                           {isActive ? "다시 불러오기" : "열기"}
                         </button>
+                        <button type="button" className="ed-btn" disabled={busy} onClick={async () => { const id = window.prompt("복사할 프로젝트의 새 폴더 ID", `${p.id}-copy`); if (!id?.trim()) return; setBusy(true); setError(null); try { await onCopyProject(p.id, id.trim()); onClose(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } finally { setBusy(false); } }}>전체 복사</button>
                       </div>
                     );
                   })
