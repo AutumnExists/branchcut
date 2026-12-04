@@ -1,0 +1,1490 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230284c7'/%3E%3Ctext x='16' y='22' font-family='sans-serif' font-size='15' font-weight='800' fill='white' text-anchor='middle'%3EBC%3C/text%3E%3C/svg%3E" />
+  <title>BranchCut v0.2 공식 인터랙티브 매뉴얼 — 새 4탭·챕터 중심 UI</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-elev: #0f172a;
+      --bg-card: #111c33;
+      --bg-soft: #172540;
+      --border: rgba(148, 163, 184, 0.2);
+      --border-strong: rgba(56, 189, 248, 0.45);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --pink: #ec4899;
+      --code-bg: #050811;
+      --shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      --radius: 14px;
+      --sidebar-w: 278px;
+      --topbar-h: 58px;
+    }
+    html[data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-soft: #eff6ff;
+      --border: rgba(15, 23, 42, 0.12);
+      --border-strong: rgba(2, 132, 199, 0.45);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #7c3aed;
+      --emerald: #059669;
+      --amber: #d97706;
+      --danger: #dc2626;
+      --pink: #db2777;
+      --code-bg: #0f172a;
+      --shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+      line-height: 1.65;
+      font-size: 15px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    pre {
+      margin: 0;
+      background: var(--code-bg);
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.55;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    pre code { background: none; color: inherit; padding: 0; }
+
+    /* Topbar + Progress Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h);
+      background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; }
+    .brand-badge {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff; display: grid; place-items: center; font-weight: 900; font-size: 13px;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .progress-pill {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted);
+      background: var(--bg-soft); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px;
+    }
+    .progress-track { width: 80px; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--emerald)); transition: width 0.25s ease; }
+    .scroll-bar {
+      position: fixed; top: var(--topbar-h); left: 0; height: 3px; width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--emerald));
+      z-index: 101; transition: width 0.1s linear;
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--bg-soft); color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .sim-shell .btn, .motion-stage .btn, .lightbox .btn {
+      background: #1e293b; color: #f1f5f9; border-color: rgba(148, 163, 184, 0.35);
+    }
+    .sim-shell .btn-primary, .motion-stage .btn-primary, .lightbox .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #2563eb); color: #ffffff; border-color: transparent;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); text-decoration: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #2563eb); color: #fff; border-color: transparent; }
+    .btn-emerald { background: linear-gradient(135deg, var(--emerald), #047857); color: #fff; border-color: transparent; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); color: var(--accent); }
+
+    /* Layout */
+    .layout { display: flex; padding-top: var(--topbar-h); min-height: 100vh; }
+    .sidebar {
+      position: fixed; top: var(--topbar-h); bottom: 0; left: 0; width: var(--sidebar-w);
+      background: var(--bg-elev); border-right: 1px solid var(--border);
+      padding: 16px; overflow-y: auto; z-index: 90;
+    }
+    .search-box {
+      width: 100%; padding: 9px 12px; border-radius: 10px;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      font-size: 13px; outline: none; margin-bottom: 12px;
+    }
+    .search-box:focus { border-color: var(--accent); }
+    .toc-group { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin: 14px 0 6px 8px; }
+    .toc-link {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px; border-radius: 8px; color: var(--text-muted);
+      font-size: 13px; font-weight: 600; margin-bottom: 2px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .toc-link:hover, .toc-link.active {
+      background: rgba(56, 189, 248, 0.14); color: var(--accent); text-decoration: none;
+    }
+    .toc-link.hidden-by-search { display: none; }
+    .sidebar-foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-muted); }
+
+    .main {
+      margin-left: var(--sidebar-w); flex: 1;
+      max-width: 1120px; padding: 28px 34px 96px;
+    }
+    section { margin-bottom: 52px; scroll-margin-top: calc(var(--topbar-h) + 20px); }
+    section.dimmed { opacity: 0.25; }
+    h1 { font-size: 34px; line-height: 1.22; margin: 0 0 12px; letter-spacing: -0.02em; }
+    h2 { font-size: 24px; line-height: 1.3; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; letter-spacing: -0.015em; }
+    h3 { font-size: 17px; margin: 0 0 8px; }
+    p.lead { font-size: 16px; color: var(--text-muted); margin: 0 0 20px; }
+
+    /* Hero */
+    .hero {
+      background: radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.18), transparent 45%),
+                  radial-gradient(circle at 85% 20%, rgba(167, 139, 250, 0.16), transparent 45%),
+                  var(--bg-card);
+      border: 1px solid var(--border); border-radius: 20px; padding: 30px 32px; box-shadow: var(--shadow);
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(56, 189, 248, 0.14); color: var(--accent);
+      border: 1px solid var(--border-strong); border-radius: 999px;
+      padding: 4px 12px; font-size: 12px; font-weight: 700; margin-bottom: 14px;
+    }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+    .tab-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 22px; }
+    .pillar {
+      background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      border-top: 3px solid var(--accent);
+    }
+    .pillar:nth-child(2) { border-top-color: var(--amber); }
+    .pillar:nth-child(3) { border-top-color: var(--accent-2); }
+    .pillar:nth-child(4) { border-top-color: var(--emerald); }
+    .pillar strong { display: block; font-size: 14px; margin-bottom: 5px; }
+    .pillar span { font-size: 12.5px; color: var(--text-muted); display: block; line-height: 1.45; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow);
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+
+    /* Video & Motion Tour */
+    .video-frame {
+      background: #020617; border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .video-frame video { width: 100%; display: block; aspect-ratio: 16 / 9; background: #020617; }
+    .motion-stage {
+      background: linear-gradient(160deg, #0b1224, #111c33);
+      border: 1px solid var(--border-strong); border-radius: 14px; padding: 20px; color: #f1f5f9;
+    }
+    .motion-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .motion-canvas {
+      display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: center;
+      min-height: 235px;
+    }
+    .motion-svg-box {
+      background: #070b14; border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 12px;
+      padding: 12px; overflow: hidden;
+    }
+    .motion-svg-box svg { width: 100%; height: 210px; display: block; }
+    .motion-info h3 { color: #7dd3fc; font-size: 18px; margin-bottom: 8px; }
+    .motion-info p { color: #cbd5e1; font-size: 14px; margin: 0 0 12px; }
+    .motion-bullets { margin: 0; padding-left: 18px; color: #94a3b8; font-size: 13px; }
+    .motion-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
+
+    /* Screenshot Hotspot Viewer */
+    .shot-nav { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .shot-stage-wrap {
+      position: relative; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--border); background: #020617;
+    }
+    .shot-stage-wrap img { width: 100%; display: block; cursor: zoom-in; }
+    .hotspot-pin {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(56, 189, 248, 0.94); color: #020617;
+      border: 2px solid #ffffff; font-weight: 900; font-size: 12px;
+      display: grid; place-items: center; cursor: pointer;
+      box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.28), 0 6px 14px rgba(0,0,0,0.45);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .hotspot-pin:hover, .hotspot-pin.active { transform: translate(-50%, -50%) scale(1.16); background: #f59e0b; color: #090d16; }
+    .shot-meta { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; margin-top: 14px; align-items: start; }
+    .hotspot-detail {
+      background: var(--bg-soft); border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px;
+    }
+    .thumb-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 14px; }
+    .thumb-btn {
+      padding: 0; border: 2px solid var(--border); border-radius: 8px; overflow: hidden;
+      background: #020617; cursor: pointer; text-align: left;
+    }
+    .thumb-btn.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.28); }
+    .thumb-btn img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: block; }
+    .thumb-btn span { display: block; font-size: 10.5px; padding: 4px 5px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.92);
+      z-index: 999; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 94vw; max-height: 80vh; border-radius: 12px; border: 1px solid rgba(148,163,184,0.35); }
+    .lightbox-bar { margin-top: 14px; display: flex; align-items: center; gap: 12px; color: #f8fafc; font-size: 14px; }
+
+    /* Widget 1: Mini Player Simulator */
+    .sim-shell { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: #090d16; color: #f1f5f9; }
+    .sim-hud {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 10px 14px; background: #0f172a; border-bottom: 1px solid rgba(148,163,184,0.2); font-size: 12.5px;
+    }
+    .sim-params { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .sim-pill { background: #1e293b; border: 1px solid rgba(56,189,248,0.35); border-radius: 999px; padding: 3px 10px; font-weight: 700; color: #7dd3fc; }
+    .sim-stage {
+      position: relative; min-height: 330px; background: #050811;
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 18px; overflow: hidden;
+    }
+    .sim-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.82; }
+    .sim-char { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); height: 82%; pointer-events: none; filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65)); }
+    .sim-panels {
+      position: relative; z-index: 2; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .sim-panel-card { background: rgba(9, 13, 24, 0.92); border: 1px solid rgba(239, 68, 68, 0.55); border-radius: 8px; overflow: hidden; }
+    .sim-panel-card img { width: 100%; height: 86px; object-fit: cover; display: block; }
+    .sim-panel-card div { padding: 4px 8px; font-size: 11px; color: #fecaca; }
+    .sim-box {
+      position: relative; z-index: 3; background: rgba(9, 13, 24, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 12px; padding: 14px 16px;
+    }
+    .sim-speaker { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 12px; font-weight: 800; color: #090d16; background: #38bdf8; margin-bottom: 6px; }
+    .sim-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .sim-choice {
+      text-align: left; padding: 9px 12px; border-radius: 9px; cursor: pointer;
+      background: rgba(30, 41, 59, 0.92); color: #f8fafc; border: 1px solid rgba(245, 158, 11, 0.45);
+      font-size: 13px; font-weight: 600;
+    }
+    .sim-choice:hover:not(:disabled) { background: rgba(245, 158, 11, 0.2); border-color: #f59e0b; }
+    .sim-choice:disabled { opacity: 0.52; cursor: not-allowed; border-color: rgba(148,163,184,0.25); }
+    .sim-map-strip {
+      display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 14px;
+      background: #0b1120; border-top: 1px solid rgba(148,163,184,0.2); font-size: 11.5px;
+    }
+    .map-chip { padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(148,163,184,0.25); color: #94a3b8; }
+    .map-chip.visited { border-color: #38bdf8; color: #bae6fd; background: rgba(56,189,248,0.12); }
+    .map-chip.current { border-color: #f59e0b; color: #fde68a; background: rgba(245,158,11,0.18); font-weight: 700; }
+    .map-chip.ending { border-color: #10b981; color: #a7f3d0; background: rgba(16,185,129,0.15); }
+
+    /* Widget 2: Parameter Lab */
+    .lab-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+    .lab-field label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
+    .lab-field input, .lab-field select {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      background: var(--bg); color: var(--text); border: 1px solid var(--border); font-size: 13px;
+    }
+    .lab-eval { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+    .eval-box { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 13px; }
+    .badge-ok { color: var(--emerald); font-weight: 800; }
+    .badge-err { color: var(--danger); font-weight: 800; }
+    .badge-warn { color: var(--amber); font-weight: 800; }
+
+    /* Steps Checklist & Copyable Snippets */
+    .step-item {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+      margin-bottom: 12px;
+    }
+    .step-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .step-check { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 700; font-size: 15px; }
+    .step-check input { width: 17px; height: 17px; accent-color: var(--emerald); }
+    .snippet-wrap { position: relative; margin-top: 10px; }
+    .copy-btn { position: absolute; top: 8px; right: 8px; }
+
+    /* Tables & FAQ */
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); background: var(--bg-soft); }
+    .sev-error { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(239,68,68,0.16); color: var(--danger); }
+    .sev-warning { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(245,158,11,0.16); color: var(--amber); }
+    details { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; margin-bottom: 10px; }
+    summary { font-weight: 700; cursor: pointer; }
+    details p { margin: 8px 0 0; color: var(--text-muted); font-size: 14px; }
+
+    @media (max-width: 1024px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; padding: 22px 18px 80px; }
+      .tab-pillars, .grid-2, .grid-3, .motion-canvas, .shot-meta, .lab-row, .lab-eval { grid-template-columns: 1fr; }
+      .thumb-strip { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">BC</span>
+      <span>BranchCut v0.2 인터랙티브 매뉴얼</span>
+    </div>
+    <div class="topbar-right">
+      <div class="progress-pill" title="실습 체크리스트 및 학습 진행률">
+        <span>학습 진행률</span>
+        <div class="progress-track"><div class="progress-fill" id="learnFill"></div></div>
+        <strong id="learnPct">0%</strong>
+      </div>
+      <a class="btn btn-sm" href="./MANUAL.md">Markdown 판</a>
+      <a class="btn btn-sm" href="./example-project/project.json">예제 JSON</a>
+      <button type="button" class="btn btn-sm" id="themeToggle" aria-label="테마 전환">☀️ 라이트</button>
+    </div>
+  </header>
+  <div class="scroll-bar" id="scrollBar"></div>
+
+  <div class="layout">
+    <aside class="sidebar" aria-label="매뉴얼 목차">
+      <input type="search" id="tocSearch" class="search-box" placeholder="매뉴얼 키워드 검색 (예: 챕터, 데자뷔, 검증)..." aria-label="매뉴얼 검색" />
+      <div class="toc-group">시작하기</div>
+      <a class="toc-link active" href="#hero" data-keywords="개요 4탭 챕터 설정 게임 구성 등장 인물 컷신 에셋"><span>개요 · 새 4탭 구조</span></a>
+      <a class="toc-link" href="#video-tour" data-keywords="영상 안내영상 모션 투어 webm 6챕터"><span>실제 안내영상 &amp; 모션 투어</span></a>
+      <div class="toc-group">UI 완전 정복</div>
+      <a class="toc-link" href="#screenshots" data-keywords="스크린샷 핫스팟 챕터 디테일 인스펙터 비트 재시도 씬 검증 내보내기"><span>14장 실제 UI 핫스팟 투어</span></a>
+      <div class="toc-group">인터랙티브 체험</div>
+      <a class="toc-link" href="#widget-player" data-keywords="미니 플레이어 자정의 엘리베이터 데자뷔 4컷 분기 지도 시뮬레이터"><span>① 미니 플레이어 시뮬레이터</span></a>
+      <a class="toc-link" href="#widget-params" data-keywords="히든 파라미터 정수 Math.trunc 조건식 once_per_run 실험실"><span>② 정수 파라미터 &amp; 조건식 실험실</span></a>
+      <div class="toc-group">실전 제작 &amp; 레퍼런스</div>
+      <a class="toc-link" href="#tutorial" data-keywords="15분 따라하기 실습 스니펫 Step 1 7 예제"><span>15분 따라하기 (Step 1~7)</span></a>
+      <a class="toc-link" href="#validator" data-keywords="8대 정적 검증기 16코드 오류 경고 해결표"><span>8대 검증기 (16코드) 해결표</span></a>
+      <a class="toc-link" href="#cheatsheet" data-keywords="단축키 CLI export FAQ 질문"><span>단축키 · CLI · FAQ</span></a>
+      <div class="sidebar-foot">
+        <div>오프라인 <code>file://</code> &amp; GitHub Pages 100% 호환</div>
+        <div>외부 CDN 의존 0개 · MIT License</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- HERO -->
+      <section id="hero" data-search="개요 BranchCut 4탭 챕터 설정 디테일 게임 구성 등장 인물 컷신 에셋 언어 전환 마이그레이션">
+        <div class="hero">
+          <div class="eyebrow">BRANCHCUT v0.2 · NEW 4-TAB CHAPTER-FIRST UI</div>
+          <h1>새 4탭·챕터 중심 UI로 완성하는 분기 스토리 제작 가이드</h1>
+          <p class="lead">
+            <strong>BranchCut</strong>은 <code>1. 챕터 설정</code>(+ <code>챕터 디테일</code>) · <code>2. 게임 구성</code> · <code>3. 등장 인물</code> · <code>4. 컷신 에셋</code>의 4탭 워크플로로
+            VN과 2×2 4컷 컷신이 결합된 멀티엔딩 게임을 코딩 없이 제작하고, <code>file://</code>에서도 즉시 실행되는 독립 웹 게임으로 내보내는 오픈소스 프레임워크입니다.
+          </p>
+          <div class="hero-actions">
+            <a href="#video-tour" class="btn btn-primary">▶ 안내영상 &amp; 모션 투어 보기</a>
+            <a href="#widget-player" class="btn btn-emerald">🎮 《자정의 엘리베이터》 바로 체험</a>
+            <a href="#screenshots" class="btn">🗺️ 14장 UI 핫스팟 탐험</a>
+            <a href="#tutorial" class="btn">⚡ 15분 따라하기 시작</a>
+          </div>
+          <div class="tab-pillars">
+            <div class="pillar">
+              <strong>1. 챕터 설정 &amp; 디테일</strong>
+              <span>보라 점선 수동 연결 + 에메랄드 실선 자동 연결 · 우측 보드 요약 · 디테일 드릴다운(읽기 전용 외부 카드 &amp; 진입 배지)</span>
+            </div>
+            <div class="pillar">
+              <strong>2. 게임 구성</strong>
+              <span>전체 챕터 통합 순서도 · 4종 노드 · 4종 비트(2×2 4컷) · [본편 씬]/[↺ 재시도 씬] · 파라미터 · 8대 검증 · 디버그 HUD</span>
+            </div>
+            <div class="pillar">
+              <strong>3. 등장 인물</strong>
+              <span>역할(role)·설명(description) · 7:10 미니 스테이지 · default+프리셋5+커스텀 일괄 드래그 · 참조 무결성 3단 방어</span>
+            </div>
+            <div class="pillar">
+              <strong>4. 컷신 에셋</strong>
+              <span>전체/배경/컷신 CG/오디오 통합 필터 · 검색·태그·미사용 필터 · 오디오 미리듣기 · 용도/연출 메모</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIDEO + 6-CHAPTER MOTION TOUR -->
+      <section id="video-tour" data-search="안내영상 녹화 영상 webm 모션그래픽 투어 6챕터 챕터 설정 디테일 데자뷔 파라미터 4컷 배포">
+        <h2>🎬 실제 앱 조작 녹화 안내영상 &amp; 6챕터 모션 투어</h2>
+        <p class="lead">실제 BranchCut v0.2 에디터에서 《자정의 엘리베이터》를 처음부터 끝까지 조작하며 녹화한 안내영상과, 핵심 개념을 6장으로 요약한 인터랙티브 모션 투어입니다.</p>
+
+        <div class="card" style="margin-bottom: 18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+            <strong>실제 에디터 워크플로 녹화 안내영상 (1280×720 · 한국어 자막 &amp; 클릭 하이라이트)</strong>
+            <a class="btn btn-sm" href="./branchcut-guide-video.webm" download>⬇ WebM 다운로드</a>
+          </div>
+          <div class="video-frame">
+            <video id="guideVideo" controls preload="metadata" poster="./screenshots/01-chapter-board.png" src="./branchcut-guide-video.webm">
+              브라우저가 WebM 동영상 재생을 지원하지 않습니다.
+            </video>
+          </div>
+          <div style="font-size:13px; color:var(--text-muted);">
+            수록 챕터: 오프닝 → Ch.1 프로젝트 생성 → Ch.2 1. 챕터 설정 → Ch.3 챕터 디테일 → Ch.4 등장 인물 &amp; 컷신 에셋 → Ch.5 게임 구성·타임라인·파라미터·검증 → Ch.6 실시간 프리뷰·데자뷔·분기 지도 → Ch.7 독립 웹 게임 내보내기
+          </div>
+        </div>
+
+        <div class="motion-stage" id="motionTour">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+            <strong style="font-size:15px;">✨ 내장 6챕터 모션그래픽 투어</strong>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-sm" id="mtPrev">◀ 이전</button>
+              <button type="button" class="btn btn-sm btn-primary" id="mtPlay">▶ 자동 재생</button>
+              <button type="button" class="btn btn-sm" id="mtNext">다음 ▶</button>
+            </div>
+          </div>
+          <div class="motion-tabs" id="mtTabs"></div>
+          <div class="motion-canvas">
+            <div class="motion-svg-box" id="mtSvg"></div>
+            <div class="motion-info" id="mtInfo"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14 SCREENSHOTS WITH CLICKABLE HOTSPOTS + LIGHTBOX -->
+      <section id="screenshots" data-search="스크린샷 14장 핫스팟 핀 라이트박스 챕터 보드 프로젝트 모달 챕터 디테일 게임 구성 타임라인 등장 인물 컷신 에셋 파라미터 재시도 씬 검증기 디버그 HUD 플레이어 분기 지도 내보내기">
+        <h2>🗺️ 새 4탭 UI 실제 스크린샷 14장 &amp; 클릭형 핫스팟 투어</h2>
+        <p class="lead">번호가 붙은 파란색 핀(<strong>1~3</strong>)을 클릭해 각 UI 요소의 역할을 확인하고, 이미지를 클릭하거나 <strong>[크게 보기]</strong>로 원본 해상도(1440×900)를 확대해 살펴보세요.</p>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
+            <div>
+              <span class="eyebrow" style="margin-bottom:4px;" id="shotBadge">01 / 14</span>
+              <h3 id="shotTitle" style="margin:0;"></h3>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-sm" id="shotPrev">◀ 이전 화면</button>
+              <button type="button" class="btn btn-sm" id="shotNext">다음 화면 ▶</button>
+              <button type="button" class="btn btn-sm btn-primary" id="shotZoom">🔍 크게 보기</button>
+            </div>
+          </div>
+
+          <div class="shot-stage-wrap" id="shotStageWrap">
+            <img id="shotImg" src="./screenshots/01-chapter-board.png" alt="BranchCut UI 스크린샷" />
+            <div id="shotPins"></div>
+          </div>
+
+          <div class="shot-meta">
+            <div>
+              <p id="shotDesc" style="margin:0 0 10px; font-size:14px;"></p>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;" id="shotPinButtons"></div>
+            </div>
+            <div class="hotspot-detail" id="hotspotDetail"></div>
+          </div>
+
+          <div class="thumb-strip" id="shotThumbs"></div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE WIDGET 1: MINI PLAYER SIMULATOR -->
+      <section id="widget-player" data-search="체험 위젯 미니 플레이어 시뮬레이터 자정의 엘리베이터 데자뷔 회귀 2x2 4컷 패널 진엔딩 분기 지도">
+        <h2>🎮 체험 위젯 ① 미니 BranchCut 플레이어 시뮬레이터</h2>
+        <p class="lead">완성 실습 예제 <strong>《자정의 엘리베이터》</strong>를 매뉴얼 안에서 직접 플레이해 보세요. 함정 선택 시 <strong>2×2 4컷 패널 컷신 → 데자뷔 회귀</strong>와 <strong>정수 파라미터(단서·신뢰도)에 따른 진엔딩 해금</strong>을 체험할 수 있습니다.</p>
+
+        <div class="sim-shell" id="miniPlayer">
+          <div class="sim-hud">
+            <div>
+              <strong>자정의 엘리베이터 (Midnight Elevator)</strong>
+              <span style="color:#94a3b8; margin-left:8px;" id="simNodeLabel">1장 · 자정 00:00 — 13층 급정거</span>
+            </div>
+            <div class="sim-params">
+              <span class="sim-pill">단서(clue): <span id="simClue">0</span></span>
+              <span class="sim-pill">신뢰도(trust): <span id="simTrust">0</span></span>
+              <button type="button" class="btn btn-sm" id="simReset">↺ 처음부터</button>
+            </div>
+          </div>
+          <div class="sim-stage">
+            <img class="sim-bg" id="simBg" src="./example-project/assets/bg/elevator_interior.svg" alt="배경" />
+            <img class="sim-char" id="simChar" src="./example-project/assets/char/yujin_panic.svg" alt="유진" />
+            <div class="sim-panels" id="simPanels" style="display:none;"></div>
+            <div class="sim-box">
+              <div class="sim-speaker" id="simSpeaker">유진</div>
+              <div id="simText" style="font-size:14.5px; line-height:1.55;"></div>
+              <div class="sim-choices" id="simChoices"></div>
+            </div>
+          </div>
+          <div class="sim-map-strip" id="simMapStrip"></div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE WIDGET 2: PARAMETER & CONDITION LAB -->
+      <section id="widget-params" data-search="체험 위젯 히든 파라미터 정수 Math.trunc 연산 add sub mul set once_per_run always 조건식 branch condition 실험실">
+        <h2>🧪 체험 위젯 ② 히든 정수 파라미터 (<code>Math.trunc</code>) &amp; 조건식 실시간 실험실</h2>
+        <p class="lead">BranchCut의 모든 히든 파라미터는 <strong>정수(int)</strong>로 고정되며, 비율 곱(<code>mul</code>)은 플랫폼 간 오차 방지를 위해 항상 <strong><code>Math.trunc</code> 소수점 버림 + min/max 클램핑</strong> 처리됩니다.</p>
+
+        <div class="card">
+          <div class="lab-row">
+            <div class="lab-field">
+              <label for="labVar">대상 파라미터 (min 0 · max 30)</label>
+              <select id="labVar">
+                <option value="clue">단서 (clue)</option>
+                <option value="trust">신뢰도 (trust)</option>
+              </select>
+            </div>
+            <div class="lab-field">
+              <label for="labOp">연산 종류 (op)</label>
+              <select id="labOp">
+                <option value="add">+ 더하기 (add)</option>
+                <option value="sub">- 빼기 (sub)</option>
+                <option value="mul">× 비율 곱 (mul · Math.trunc)</option>
+                <option value="set">= 값 설정 (set)</option>
+              </select>
+            </div>
+            <div class="lab-field">
+              <label for="labVal">연산 값 (mul은 소수 입력 가능)</label>
+              <input id="labVal" type="number" step="0.1" value="10" />
+            </div>
+            <div class="lab-field">
+              <label for="labPolicy">적용 정책 (applyPolicy)</label>
+              <select id="labPolicy">
+                <option value="once_per_run">런당 1회 (once_per_run)</option>
+                <option value="always">매번 적용 (always)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-primary" id="labApply">⚡ 연산 적용하기</button>
+            <button type="button" class="btn" id="labTryMul">예시: × 1.5 버림 테스트</button>
+            <button type="button" class="btn" id="labReset">↺ 회차 초기화 (0 / 0)</button>
+            <span id="labFormula" style="font-size:13px; color:var(--text-muted); margin-left:6px;"></span>
+          </div>
+
+          <div class="lab-eval">
+            <div class="eval-box">
+              <div style="font-weight:700; margin-bottom:6px;">현재 런 상태 (RunSession.variables)</div>
+              <div>단서 (<code>clue</code>): <strong id="labClueVal">0</strong> &nbsp;|&nbsp; 신뢰도 (<code>trust</code>): <strong id="labTrustVal">0</strong></div>
+              <div style="margin-top:6px; font-size:12.5px; color:var(--text-muted);" id="labLog">연산을 적용하면 계산식과 중복 차단 여부가 여기에 표시됩니다.</div>
+            </div>
+            <div class="eval-box">
+              <div style="font-weight:700; margin-bottom:6px;">실시간 조건 분기 판정 결과</div>
+              <div id="labChoiceEval"></div>
+              <div id="labCondEval" style="margin-top:6px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 15-MIN HANDS-ON TUTORIAL (STEP 1~7) -->
+      <section id="tutorial" data-search="15분 따라하기 실습 Step 1 2 3 4 5 6 7 스니펫 복사 자정의 엘리베이터 graph.json project.json export">
+        <h2>⚡ 새 4탭 기준 15분 따라하기 실습 코스 (Step 1~7)</h2>
+        <p class="lead">각 단계를 완료할 때마다 체크박스를 눌러 상단 학습 진행률을 채워 보세요. 스니펫의 <strong>[복사]</strong> 버튼으로 JSON/명령어를 바로 복사할 수 있습니다.</p>
+
+        <div class="step-item">
+          <div class="step-head">
+            <label class="step-check"><input type="checkbox" class="tut-check" data-step="1" /> Step 1. 에디터 실행 &amp; 새 독립 프로젝트 생성 (2분)</label>
+            <span class="eyebrow" style="margin:0;">프로젝트 모달</span>
+          </div>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);">로컬 서버를 실행한 뒤 상단 <strong>[프로젝트]</strong>에서 <code>midnight-elevator</code>를 생성하거나, 제공된 완성 예제를 복사해 바로 열어 봅니다.</p>
+          <div class="snippet-wrap">
+            <button type="button" class="btn btn-sm copy-btn" data-copy="snip1">복사</button>
+            <pre id="snip1"><code>npm install &amp;&amp; npm run build
+cp -r docs/manual/example-project projects/midnight-elevator
+npm run dev</code></pre>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-head">
+            <label class="step-check"><input type="checkbox" class="tut-check" data-step="2" /> Step 2. 1. 챕터 설정에서 3개 장과 수동 기획선 배치 (2분)</label>
+            <span class="eyebrow" style="margin:0;">1. 챕터 설정</span>
+          </div>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);"><code>+ 챕터 추가</code>로 1장·2장·3장 카드를 만들고 제목·요약·강조색을 채운 뒤, 보라색 핸들을 드래그해 수동 연결(<code>chapterEdges</code>)을 그립니다.</p>
+          <div class="snippet-wrap">
+            <button type="button" class="btn btn-sm copy-btn" data-copy="snip2">복사</button>
+            <pre id="snip2"><code>"chapters": [
+  { "id": "ch_01", "title": "1장: 13층 급정거", "color": "#38bdf8", "position": { "x": 40, "y": 110 } },
+  { "id": "ch_02", "title": "2장: 수동 리셋과 하강", "color": "#a78bfa", "position": { "x": 400, "y": 110 } },
+  { "id": "ch_03", "title": "3장: 결말", "color": "#10b981", "position": { "x": 760, "y": 110 } }
+],
+"chapterEdges": [
+  { "id": "plan_ch1_ch2", "sourceChapterId": "ch_01", "targetChapterId": "ch_02", "label": "비상 인터폰 연결" }
+]</code></pre>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-head">
+            <label class="step-check"><input type="checkbox" class="tut-check" data-step="3" /> Step 3. 3. 등장 인물 &amp; 4. 컷신 에셋 등록 (3분)</label>
+            <span class="eyebrow" style="margin:0;">3·4번 최상위 탭</span>
+          </div>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);"><code>등장 인물</code>에서 <code>yujin</code>(역할·설명·7:10 미니 스테이지·표정 3종 일괄 드래그)을 등록하고, <code>컷신 에셋</code>에서 배경·4컷 CG·<code>synth:*</code> 오디오와 용도/연출 메모를 채웁니다.</p>
+        </div>
+
+        <div class="step-item">
+          <div class="step-head">
+            <label class="step-check"><input type="checkbox" class="tut-check" data-step="4" /> Step 4. 챕터 디테일 집중 편집 &amp; 크로스 챕터 참조 (3분)</label>
+            <span class="eyebrow" style="margin:0;">챕터 디테일</span>
+          </div>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);">챕터 카드 더블클릭으로 디테일에 진입해 소속 노드를 편집하고, <code>+ 다른 챕터 노드 참조</code>로 1장→2장→3장을 연결합니다. <code>← 1장: 13층 급정거에서 진입</code> 배지와 우측 읽기 전용 외부 카드를 확인합니다.</p>
+        </div>
+
+        <div class="step-item">
+          <div class="step-head">
+            <label class="step-check"><input type="checkbox" class="tut-check" data-step="5" /> Step 5. 2×2 4컷 패널 · 재시도 컷신 · 정수 파라미터 연결 (2분)</label>
+            <span class="eyebrow" style="margin:0;">2. 게임 구성</span>
+          </div>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);"><code>end_trap_shaft</code>에 4장짜리 <code>panel_sequence</code>와 <code>[↺ 재시도 씬]</code>(<code>scenes/retry_dejavu.json</code>)을 설정하고, <code>clue</code>·<code>trust</code> 파라미터와 조건부 선택지/<code>condition</code> 노드를 연결합니다.</p>
+          <div class="snippet-wrap">
+            <button type="button" class="btn btn-sm copy-btn" data-copy="snip5">복사</button>
+            <pre id="snip5"><code>{
+  "type": "cutscene",
+  "mode": "panel_sequence",
+  "transition": "flash",
+  "panels": [
+    { "image": "cg_panel_flicker", "layout": "top", "caption": "1컷 — 비상등 점멸" },
+    { "image": "cg_panel_door", "layout": "bottom", "caption": "2컷 — 벌어진 문 틈" },
+    { "image": "cg_panel_cable", "layout": "left", "caption": "3컷 — 흔들리는 와이어" },
+    { "image": "cg_panel_fall", "layout": "right", "caption": "4컷 — 승강로 추락" }
+  ]
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="step-item">
+          <div class="step-head">
+            <label class="step-check"><input type="checkbox" class="tut-check" data-step="6" /> Step 6. 8대 정적 검증기 통과 &amp; 디버그 HUD 실시간 플레이 (2분)</label>
+            <span class="eyebrow" style="margin:0;">검증 &amp; 프리뷰</span>
+          </div>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);">상단 <strong>[검증 정상]</strong>(오류 0 · 경고 0)을 확인한 뒤 <strong>[처음부터]</strong>로 실행해 <code>PARAMS (INT)</code> HUD, 함정 회귀 데자뷔, 엔딩 후 분기 지도(<code>F</code>)를 검증합니다.</p>
+        </div>
+
+        <div class="step-item">
+          <div class="step-head">
+            <label class="step-check"><input type="checkbox" class="tut-check" data-step="7" /> Step 7. Web Standalone 클린 배포판 &amp; ZIP 생성 (1분)</label>
+            <span class="eyebrow" style="margin:0;">클린 Export</span>
+          </div>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);">상단 <strong>[게임 내보내기] → [WEB 클린 빌드 생성]</strong> 또는 아래 CLI 명령으로 미사용 에셋이 제거된 초경량 독립 웹 게임을 출력하고 <code>index.html</code>을 더블클릭으로 실행합니다.</p>
+          <div class="snippet-wrap">
+            <button type="button" class="btn btn-sm copy-btn" data-copy="snip7">복사</button>
+            <pre id="snip7"><code>npm run export -- --list
+npm run export -- midnight-elevator --zip</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8 VALIDATORS (16 CODES) TABLE -->
+      <section id="validator" data-search="8대 정적 검증기 16코드 START_NODE_MISSING DUPLICATE DEAD_END BROKEN SCENE_ONLY_CYCLE UNREACHABLE UNBRANCHED ALL_CHOICES_CONDITIONAL EMPTY_SCENE EMPTY_PANEL_SEQUENCE">
+        <h2>🛡️ 8대 정적 검증기 (16종 코드) 해결표</h2>
+        <p class="lead">오류(<code>Error</code>)가 1건이라도 있으면 클린 Export가 자동 차단됩니다. 경고(<code>Warning</code>)는 배포 가능하지만 품질을 위해 0건을 권장합니다.</p>
+
+        <div class="card">
+          <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm active" data-val-filter="all">전체 (16)</button>
+            <button type="button" class="btn btn-sm" data-val-filter="error">Error 차단 (12)</button>
+            <button type="button" class="btn btn-sm" data-val-filter="warning">Warning 주의 (4)</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr><th>검증 코드</th><th>심각도</th><th>발생 원인</th><th>즉시 해결 방법</th></tr>
+              </thead>
+              <tbody id="valTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SHORTCUTS, CLI & FAQ -->
+      <section id="cheatsheet" data-search="단축키 Ctrl+Z Space Enter F Esc CLI npm run build test dev export FAQ 마이그레이션 file:// synth">
+        <h2>⌨️ 단축키 · CLI 치트시트 · FAQ</h2>
+        <div class="grid-2" style="margin-bottom:18px;">
+          <div class="card">
+            <h3>단축키 &amp; 마우스 제스처</h3>
+            <table>
+              <tbody>
+                <tr><td><code>Ctrl+Z</code> / <code>Cmd+Z</code></td><td>에디터 실행 취소 (50단계)</td></tr>
+                <tr><td><code>Ctrl+Shift+Z</code> / <code>Ctrl+Y</code></td><td>에디터 다시 실행</td></tr>
+                <tr><td>챕터 카드 더블클릭</td><td><code>챕터 디테일</code> 집중 편집 열기</td></tr>
+                <tr><td>외부 읽기 전용 카드 더블클릭</td><td>해당 외부 노드의 챕터 디테일로 점프</td></tr>
+                <tr><td><code>Space</code> / <code>Enter</code> / 클릭</td><td>플레이어 대사 즉시 완성 → 다음 비트</td></tr>
+                <tr><td><code>1</code> ~ <code>9</code></td><td>분기 화면에서 번호 선택지 즉시 선택</td></tr>
+                <tr><td><code>F</code> / <code>Esc</code></td><td>인게임 분기 지도 열기·닫기</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3>CLI 명령어 치트시트</h3>
+            <div class="snippet-wrap" style="margin-top:6px;">
+              <button type="button" class="btn btn-sm copy-btn" data-copy="snipCli">복사</button>
+              <pre id="snipCli"><code># 1. 전체 모노레포 빌드 (웹 런타임 포함)
+npm run build
+
+# 2. 타입 체크 &amp; 자동 테스트
+npm run typecheck &amp;&amp; npm test
+
+# 3. 4탭 에디터 실행
+npm run dev
+
+# 4. 프로젝트 목록 &amp; 클린 웹 배포판 생성
+npm run export -- --list
+npm run export -- &lt;project-id&gt; --zip</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <details open>
+          <summary>Q. 예전 <code>chapter</code> 태그만 있던 프로젝트도 새 4탭 UI에서 열리나요?</summary>
+          <p>네. <code>migrateBundle()</code> 내부의 <code>migrateChaptersIfNeeded()</code>가 기존 <code>chapter</code> 태그를 읽어 챕터 카드(<code>chapters</code>)와 각 노드의 <code>chapterId</code>를 무손실로 자동 생성·배치합니다.</p>
+        </details>
+        <details>
+          <summary>Q. <code>Web Standalone</code> 배포판은 로컬 <code>file://</code> 더블클릭으로도 실행되나요?</summary>
+          <p>네. 사전 빌드된 단일 IIFE 런타임(<code>runtime.js</code>)과 <code>story-data.js</code> 방식을 사용하므로 로컬 웹 서버 없이 <code>index.html</code>을 더블클릭해도 CORS 오류 없이 즉시 플레이할 수 있습니다.</p>
+        </details>
+        <details>
+          <summary>Q. 오디오 파일 없이 프로토타입 효과음·BGM을 테스트할 수 있나요?</summary>
+          <p>네. <code>4. 컷신 에셋</code>의 오디오 탭에서 <code>synth:alarm</code>, <code>synth:tension</code>, <code>synth:dawn</code>, <code>synth:quake</code>, <code>synth:snap</code>, <code>synth:flame</code>, <code>synth:chime</code> WebAudio 신스 프리셋을 바로 등록·미리듣기할 수 있습니다.</p>
+        </details>
+        <details>
+          <summary>Q. 비공개 작업 게임이 공개 Git 저장소에 섞일 위험은 없나요?</summary>
+          <p>루트 <code>.gitignore</code>가 <code>/projects/</code>와 <code>/exports/</code>를 완전히 제외하므로, 프레임워크 코드와 작업 게임이 물리적으로 100% 분리됩니다.</p>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <!-- LIGHTBOX MODAL -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-label="스크린샷 확대 보기">
+    <img id="lbImg" src="" alt="확대 스크린샷" />
+    <div class="lightbox-bar">
+      <button type="button" class="btn btn-sm" id="lbPrev">◀ 이전</button>
+      <span id="lbCaption"></span>
+      <button type="button" class="btn btn-sm" id="lbNext">다음 ▶</button>
+      <button type="button" class="btn btn-sm btn-primary" id="lbClose">✕ 닫기 (Esc)</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    // ---------- Theme Toggle ----------
+    const htmlEl = document.documentElement;
+    const themeBtn = document.getElementById("themeToggle");
+    function applyTheme(theme) {
+      htmlEl.setAttribute("data-theme", theme);
+      themeBtn.textContent = theme === "dark" ? "☀️ 라이트" : "🌙 다크";
+      try { localStorage.setItem("bc_manual_theme", theme); } catch {}
+    }
+    try {
+      const savedTheme = localStorage.getItem("bc_manual_theme");
+      if (savedTheme === "light" || savedTheme === "dark") applyTheme(savedTheme);
+    } catch {}
+    themeBtn.addEventListener("click", () => {
+      applyTheme(htmlEl.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+
+    // ---------- Scroll Progress + Learning Progress ----------
+    const scrollBar = document.getElementById("scrollBar");
+    const learnFill = document.getElementById("learnFill");
+    const learnPct = document.getElementById("learnPct");
+    const tutChecks = Array.from(document.querySelectorAll(".tut-check"));
+    const tocLinks = Array.from(document.querySelectorAll(".toc-link"));
+    const sections = Array.from(document.querySelectorAll("main section"));
+
+    function updateProgress() {
+      const doneSteps = tutChecks.filter((c) => c.checked).length;
+      const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const scrollRatio = Math.min(1, Math.max(0, window.scrollY / docH));
+      scrollBar.style.width = `${Math.round(scrollRatio * 100)}%`;
+      const combined = Math.round((doneSteps / tutChecks.length) * 70 + scrollRatio * 30);
+      learnFill.style.width = `${combined}%`;
+      learnPct.textContent = `${combined}%`;
+
+      let currentId = sections[0]?.id || "hero";
+      for (const sec of sections) {
+        if (sec.getBoundingClientRect().top <= 130) currentId = sec.id;
+      }
+      tocLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${currentId}`));
+    }
+    tutChecks.forEach((chk) => {
+      try {
+        if (localStorage.getItem(`bc_step_${chk.dataset.step}`) === "1") chk.checked = true;
+      } catch {}
+      chk.addEventListener("change", () => {
+        try { localStorage.setItem(`bc_step_${chk.dataset.step}`, chk.checked ? "1" : "0"); } catch {}
+        updateProgress();
+      });
+    });
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    updateProgress();
+
+    // ---------- Live Search Filter ----------
+    const tocSearch = document.getElementById("tocSearch");
+    tocSearch.addEventListener("input", () => {
+      const q = tocSearch.value.trim().toLowerCase();
+      tocLinks.forEach((a) => {
+        const hay = `${a.textContent} ${a.dataset.keywords || ""}`.toLowerCase();
+        a.classList.toggle("hidden-by-search", Boolean(q) && !hay.includes(q));
+      });
+      sections.forEach((sec) => {
+        const hay = `${sec.dataset.search || ""} ${sec.textContent || ""}`.toLowerCase();
+        sec.classList.toggle("dimmed", Boolean(q) && !hay.includes(q));
+      });
+    });
+
+    // ---------- 1-Click Copy Snippets ----------
+    document.querySelectorAll("[data-copy]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const target = document.getElementById(btn.dataset.copy);
+        if (!target) return;
+        const txt = target.innerText;
+        try {
+          await navigator.clipboard.writeText(txt);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = txt; document.body.appendChild(ta); ta.select();
+          document.execCommand("copy"); ta.remove();
+        }
+        const orig = btn.textContent;
+        btn.textContent = "✓ 복사됨";
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      });
+    });
+
+    // ---------- Built-in 6-Chapter Motion Tour ----------
+    const motionChapters = [
+      {
+        tab: "1. 새 4탭 구조",
+        title: "최상위 4탭·챕터 중심 제작 워크플로",
+        desc: "거시적 장(Chapter) 설계부터 세부 씬 편집, 캐릭터·컷신 에셋 관리까지 하나의 일관된 4탭으로 재설계되었습니다.",
+        bullets: ["1. 챕터 설정 (+ 챕터 디테일 드릴다운)", "2. 게임 구성 (전체 통합 순서도 · 타임라인 · 검증)", "3. 등장 인물 & 4. 컷신 에셋 최상위 전담 탭", "상단 한/영 언어 전환 & 기존 프로젝트 자동 챕터 마이그레이션"],
+        svg: `<svg viewBox="0 0 420 210">
+          <rect x="14" y="16" width="88" height="34" rx="8" fill="#0ea5e9" fill-opacity="0.22" stroke="#38bdf8" stroke-width="2"/>
+          <text x="58" y="38" fill="#e0f2fe" font-size="11" font-weight="700" text-anchor="middle">1. 챕터 설정</text>
+          <rect x="114" y="16" width="88" height="34" rx="8" fill="#f59e0b" fill-opacity="0.2" stroke="#f59e0b" stroke-width="2"/>
+          <text x="158" y="38" fill="#fef3c7" font-size="11" font-weight="700" text-anchor="middle">2. 게임 구성</text>
+          <rect x="214" y="16" width="88" height="34" rx="8" fill="#a855f7" fill-opacity="0.2" stroke="#a78bfa" stroke-width="2"/>
+          <text x="258" y="38" fill="#ede9fe" font-size="11" font-weight="700" text-anchor="middle">3. 등장 인물</text>
+          <rect x="314" y="16" width="92" height="34" rx="8" fill="#10b981" fill-opacity="0.2" stroke="#10b981" stroke-width="2"/>
+          <text x="360" y="38" fill="#d1fae5" font-size="11" font-weight="700" text-anchor="middle">4. 컷신 에셋</text>
+          <rect x="28" y="84" width="160" height="96" rx="10" fill="#111c33" stroke="#38bdf8" stroke-width="2"/>
+          <text x="108" y="114" fill="#7dd3fc" font-size="12" font-weight="800" text-anchor="middle">챕터 보드 → 디테일</text>
+          <text x="108" y="138" fill="#94a3b8" font-size="10.5" text-anchor="middle">큰 그림을 먼저 설계하고</text>
+          <text x="108" y="156" fill="#94a3b8" font-size="10.5" text-anchor="middle">장별로 집중 편집</text>
+          <rect x="232" y="84" width="160" height="96" rx="10" fill="#111c33" stroke="#10b981" stroke-width="2"/>
+          <text x="312" y="114" fill="#6ee7b7" font-size="12" font-weight="800" text-anchor="middle">단일 JSON 계약</text>
+          <text x="312" y="138" fill="#94a3b8" font-size="10.5" text-anchor="middle">에디터 = 인게임 분기 지도</text>
+          <text x="312" y="156" fill="#94a3b8" font-size="10.5" text-anchor="middle">= Web Standalone 배포</text>
+          <path d="M188 132 L226 132" stroke="#38bdf8" stroke-width="3" stroke-dasharray="5 4"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="1.1s" repeatCount="indefinite"/></path>
+        </svg>`
+      },
+      {
+        tab: "2. 챕터 설정",
+        title: "수동 연결(보라 점선) vs 자동 연결(에메랄드 실선)",
+        desc: "기획 단계의 의도 흐름과 실제 노드 간 연결을 좌→우 분리된 두 종류의 선으로 동시에 검증합니다.",
+        bullets: ["보라 점선: 보라 핸들을 드래그해 그리는 기획용 수동 연결(chapterEdges)", "에메랄드 실선: 실제 노드 출력이 타 챕터를 가리킬 때 자동 계산(노드 연결 N)", "에메랄드 선 클릭 시 우측 패널에서 연결된 실제 노드로 즉시 점프"],
+        svg: `<svg viewBox="0 0 420 210">
+          <rect x="20" y="48" width="126" height="114" rx="10" fill="#111c33" stroke="#38bdf8" stroke-width="2.5"/>
+          <text x="83" y="76" fill="#f8fafc" font-size="12" font-weight="800" text-anchor="middle">1장: 13층 급정거</text>
+          <text x="83" y="100" fill="#94a3b8" font-size="10" text-anchor="middle">노드 4 · 선택지 3</text>
+          <rect x="274" y="48" width="126" height="114" rx="10" fill="#111c33" stroke="#a78bfa" stroke-width="2.5"/>
+          <text x="337" y="76" fill="#f8fafc" font-size="12" font-weight="800" text-anchor="middle">2장: 수동 리셋</text>
+          <text x="337" y="100" fill="#94a3b8" font-size="10" text-anchor="middle">노드 2 · 선택지 2</text>
+          <path d="M146 82 C195 82, 225 82, 274 82" stroke="#a855f7" stroke-width="2.5" stroke-dasharray="6 4" fill="none"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.4s" repeatCount="indefinite"/></path>
+          <rect x="167" y="64" width="86" height="18" rx="4" fill="#241536"/><text x="210" y="77" fill="#e9d5ff" font-size="9.5" text-anchor="middle">기획: 수동 연결</text>
+          <path d="M146 132 C195 132, 225 132, 274 132" stroke="#10b981" stroke-width="3" fill="none"/>
+          <rect x="167" y="116" width="86" height="18" rx="4" fill="#10352e"/><text x="210" y="129" fill="#a7f3d0" font-size="9.5" text-anchor="middle">자동: 노드 연결 1</text>
+        </svg>`
+      },
+      {
+        tab: "3. 챕터 디테일",
+        title: "소속 노드 집중 편집 & 외부 참조 읽기 전용 카드",
+        desc: "현재 챕터의 노드만 또렷하게 편집하면서도 다른 챕터와의 진입·이탈 맥락을 놓치지 않습니다.",
+        bullets: ["들어오는 외부 연결: 노드 상단 '← <챕터명>에서 진입' 배지 표시", "나가는 외부 대상: 출력 엣지가 숨겨진 점선 '외부 챕터 · 읽기 전용' 카드", "외부 카드 더블클릭 시 해당 챕터 디테일로 즉시 이동"],
+        svg: `<svg viewBox="0 0 420 210">
+          <rect x="16" y="54" width="166" height="96" rx="10" fill="#111c33" stroke="#38bdf8" stroke-width="2.5"/>
+          <rect x="26" y="64" width="128" height="18" rx="4" fill="#172554"/><text x="90" y="76" fill="#93c5fd" font-size="9.5" font-weight="700" text-anchor="middle">← 1장: 13층 급정거에서 진입</text>
+          <text x="99" y="106" fill="#f8fafc" font-size="12" font-weight="800" text-anchor="middle">민호의 무전 연결</text>
+          <text x="99" y="126" fill="#94a3b8" font-size="10" text-anchor="middle">현재 챕터 · 편집 가능</text>
+          <path d="M182 102 L242 102" stroke="#f59e0b" stroke-width="2.5"/>
+          <rect x="244" y="54" width="160" height="96" rx="10" fill="#0f172a" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="324" y="76" fill="#94a3b8" font-size="9.5" font-weight="700" text-anchor="middle">외부 챕터 · 읽기 전용</text>
+          <text x="324" y="106" fill="#e2e8f0" font-size="12" font-weight="800" text-anchor="middle">3장: 최종 판정</text>
+          <text x="324" y="128" fill="#38bdf8" font-size="10" text-anchor="middle">더블클릭 → 3장 이동</text>
+        </svg>`
+      },
+      {
+        tab: "4. 데자뷔 & 파라미터",
+        title: "Game Over 회귀 데자뷔 & 정수 파라미터 스냅샷",
+        desc: "함정에 걸려도 처음부터 다시 할 필요 없이 직전 분기점으로 즉시 회귀하며, 파라미터는 진입 시점 스냅샷으로 정확히 복원됩니다.",
+        bullets: ["Game Over 전용 데자뷔 컷신 우선 적용 → 없으면 복귀 Branch 설정 적용", "인스펙터의 [본편 씬] / [↺ 재시도 씬] 토글로 타임라인 직접 편집", "정수(int) 고정 + mul Math.trunc 버림 + once_per_run 노가다 방지"],
+        svg: `<svg viewBox="0 0 420 210">
+          <rect x="20" y="68" width="118" height="72" rx="10" fill="#1c1917" stroke="#f59e0b" stroke-width="2.5"/>
+          <text x="79" y="98" fill="#fde68a" font-size="11.5" font-weight="800" text-anchor="middle">BRANCH</text>
+          <text x="79" y="118" fill="#cbd5e1" font-size="10" text-anchor="middle">스냅샷 저장 (clue=0)</text>
+          <rect x="272" y="68" width="128" height="72" rx="10" fill="#2a0f14" stroke="#ef4444" stroke-width="2.5"/>
+          <text x="336" y="98" fill="#fecaca" font-size="11.5" font-weight="800" text-anchor="middle">GAME OVER</text>
+          <text x="336" y="118" fill="#fca5a5" font-size="10" text-anchor="middle">함정 4컷 컷신</text>
+          <path d="M138 92 L270 92" stroke="#f59e0b" stroke-width="2.5"/>
+          <path d="M336 140 C336 190, 79 190, 79 142" stroke="#ec4899" stroke-width="2.5" stroke-dasharray="6 4" fill="none"><animate attributeName="stroke-dashoffset" from="24" to="0" dur="1.3s" repeatCount="indefinite"/></path>
+          <rect x="136" y="164" width="148" height="22" rx="6" fill="#831843"/><text x="210" y="179" fill="#fbcfe8" font-size="10" font-weight="700" text-anchor="middle">↺ 데자뷔 컷신 + 스냅샷 복원</text>
+        </svg>`
+      },
+      {
+        tab: "5. 4종 비트 & 4컷",
+        title: "VN · 풀스크린 CG · 2×2 4컷 패널 · 오디오 · 대기",
+        desc: "하나의 씬 타임라인 안에서 4종 비트를 자유롭게 조합해 그래픽 노블 감각의 연출을 만듭니다.",
+        bullets: ["VN: 배경·화자·최대 3슬롯 스탠딩·5종 전환 효과", "CUTSCENE: fullscreen_cg 또는 panel_sequence(4장 이상 시 2×2 자동 그리드)", "AUDIO / WAIT: 멀티 포맷 + synth:* 신스 프리셋 및 정밀 대기 타이밍"],
+        svg: `<svg viewBox="0 0 420 210">
+          <rect x="20" y="20" width="182" height="78" rx="8" fill="#172554" stroke="#38bdf8" stroke-width="2"/>
+          <text x="111" y="54" fill="#bae6fd" font-size="12" font-weight="800" text-anchor="middle">1컷 · ALARM 13F</text>
+          <text x="111" y="74" fill="#94a3b8" font-size="10" text-anchor="middle">ADVANCE #1</text>
+          <rect x="218" y="20" width="182" height="78" rx="8" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/>
+          <text x="309" y="54" fill="#fde68a" font-size="12" font-weight="800" text-anchor="middle">2컷 · SHAFT GAP</text>
+          <text x="309" y="74" fill="#94a3b8" font-size="10" text-anchor="middle">ADVANCE #2</text>
+          <rect x="20" y="112" width="182" height="78" rx="8" fill="#1e293b" stroke="#a78bfa" stroke-width="2"/>
+          <text x="111" y="146" fill="#ddd6fe" font-size="12" font-weight="800" text-anchor="middle">3컷 · WIRE SNAP</text>
+          <text x="111" y="166" fill="#94a3b8" font-size="10" text-anchor="middle">ADVANCE #3</text>
+          <rect x="218" y="112" width="182" height="78" rx="8" fill="#2a0f14" stroke="#ef4444" stroke-width="2.5"/>
+          <text x="309" y="146" fill="#fecaca" font-size="12" font-weight="800" text-anchor="middle">4컷 · GAME OVER</text>
+          <text x="309" y="166" fill="#fca5a5" font-size="10" text-anchor="middle">ADVANCE #4</text>
+        </svg>`
+      },
+      {
+        tab: "6. 클린 웹 배포",
+        title: "8대 검증기 + Asset Tree-Shaking + file:// 즉시 실행",
+        desc: "미사용 에셋과 고아 씬을 100% 제거하고 에디터 코드가 0%인 초경량 독립 웹 게임과 ZIP을 1초 이내에 조립합니다.",
+        bullets: ["8대 정적 검증기(16코드) 오류 0건 필수 통과", "Asset Tree-Shaking으로 실제 참조 파일만 추출", "IIFE runtime.js + story-data.js 구조로 itch.io·file:// 더블클릭 즉시 실행"],
+        svg: `<svg viewBox="0 0 420 210">
+          <rect x="16" y="56" width="106" height="92" rx="10" fill="#111c33" stroke="#38bdf8" stroke-width="2"/>
+          <text x="69" y="92" fill="#e0f2fe" font-size="11.5" font-weight="800" text-anchor="middle">8대 검증</text>
+          <text x="69" y="114" fill="#10b981" font-size="11" font-weight="700" text-anchor="middle">오류 0 통과</text>
+          <path d="M122 102 L152 102" stroke="#38bdf8" stroke-width="2.5"/>
+          <rect x="154" y="56" width="112" height="92" rx="10" fill="#111c33" stroke="#a78bfa" stroke-width="2"/>
+          <text x="210" y="92" fill="#ede9fe" font-size="11.5" font-weight="800" text-anchor="middle">Tree-Shaking</text>
+          <text x="210" y="114" fill="#c4b5fd" font-size="10" text-anchor="middle">필수 에셋만 추출</text>
+          <path d="M266 102 L296 102" stroke="#10b981" stroke-width="2.5"/>
+          <rect x="298" y="42" width="108" height="120" rx="10" fill="#064e3b" fill-opacity="0.35" stroke="#10b981" stroke-width="2.5"/>
+          <text x="352" y="72" fill="#a7f3d0" font-size="11.5" font-weight="800" text-anchor="middle">web/ + .zip</text>
+          <text x="352" y="95" fill="#cbd5e1" font-size="9.5" text-anchor="middle">index.html</text>
+          <text x="352" y="112" fill="#cbd5e1" font-size="9.5" text-anchor="middle">runtime.js/.css</text>
+          <text x="352" y="129" fill="#cbd5e1" font-size="9.5" text-anchor="middle">story-data.js</text>
+          <text x="352" y="146" fill="#6ee7b7" font-size="9.5" text-anchor="middle">assets/ (필수)</text>
+        </svg>`
+      }
+    ];
+
+    let mtIdx = 0;
+    let mtTimer = null;
+    const mtTabs = document.getElementById("mtTabs");
+    const mtSvg = document.getElementById("mtSvg");
+    const mtInfo = document.getElementById("mtInfo");
+    const mtPlay = document.getElementById("mtPlay");
+
+    function renderMotion() {
+      const ch = motionChapters[mtIdx];
+      mtTabs.innerHTML = motionChapters.map((c, i) =>
+        `<button type="button" class="btn btn-sm ${i === mtIdx ? "active" : ""}" data-mt="${i}">${c.tab}</button>`
+      ).join("");
+      mtTabs.querySelectorAll("button").forEach((b) => {
+        b.addEventListener("click", () => { mtIdx = Number(b.dataset.mt); renderMotion(); });
+      });
+      mtSvg.innerHTML = ch.svg;
+      mtInfo.innerHTML = `<h3>${ch.title}</h3><p>${ch.desc}</p><ul class="motion-bullets">${ch.bullets.map((x) => `<li>${x}</li>`).join("")}</ul>`;
+    }
+    document.getElementById("mtPrev").addEventListener("click", () => { mtIdx = (mtIdx - 1 + motionChapters.length) % motionChapters.length; renderMotion(); });
+    document.getElementById("mtNext").addEventListener("click", () => { mtIdx = (mtIdx + 1) % motionChapters.length; renderMotion(); });
+    mtPlay.addEventListener("click", () => {
+      if (mtTimer) {
+        clearInterval(mtTimer); mtTimer = null; mtPlay.textContent = "▶ 자동 재생";
+      } else {
+        mtPlay.textContent = "⏸ 일시 정지";
+        mtTimer = setInterval(() => { mtIdx = (mtIdx + 1) % motionChapters.length; renderMotion(); }, 4500);
+      }
+    });
+    renderMotion();
+
+    // ---------- 14 Screenshots + Clickable UI Hotspot Pins + Lightbox ----------
+    const shots = [
+      {
+        file: "01-chapter-board.png",
+        title: "01. 1. 챕터 설정 보드",
+        desc: "최상위 '챕터 설정' 탭에서 챕터 카드(제목·요약·카운트), 보라 점선 수동 연결, 에메랄드 실선 자동 연결, 우측 보드 요약 패널을 관리합니다.",
+        pins: [
+          { x: 14, y: 3, label: "최상위 4탭 네비게이션", text: "챕터 설정 · 게임 구성 · 등장 인물 · 컷신 에셋 4탭과 우측 상단 한/영 언어 전환 선택기가 항상 고정됩니다." },
+          { x: 27, y: 58, label: "보라 수동선 / 에메랄드 자동선", text: "위쪽 보라 점선은 기획용 수동 연결(chapterEdges), 아래쪽 에메랄드 실선은 실제 노드 간 연결 수(노드 연결 1)를 자동 계산합니다." },
+          { x: 90, y: 32, label: "우측 보드 요약 패널", text: "프로젝트 전체 챕터·노드·선택지·엔딩·수동/자동 연결 수를 실시간 집계합니다." }
+        ]
+      },
+      {
+        file: "02-projects-modal.png",
+        title: "02. [프로젝트] 독립 게임 생성·전환·복사 모달",
+        desc: "각 게임은 projects/<id>/ 아래 독립 폴더로 관리되며 .gitignore로 공개 프레임워크와 100% 분리됩니다.",
+        pins: [
+          { x: 42, y: 36, label: "독립 프로젝트 루트", text: "Workspace API가 projects/ 아래 모든 유효 게임을 자동 탐지해 노드·씬·엔딩·에셋 통계를 보여줍니다." },
+          { x: 67, y: 53, label: "열기 / 전체 복사", text: "프로젝트 전환은 물론 [전체 복사]로 기존 프로젝트를 새 폴더 ID로 통째로 복제할 수 있습니다." },
+          { x: 50, y: 66, label: "새 독립 프로젝트 생성", text: "제목과 영문 소문자 폴더 ID만 입력하면 스타터 그래프와 assets/ 폴더가 즉시 생성됩니다." }
+        ]
+      },
+      {
+        file: "03-chapter-detail.png",
+        title: "03. 챕터 디테일 집중 편집",
+        desc: "챕터 카드 더블클릭 또는 [디테일 열기]로 진입해 소속 노드만 집중 편집합니다. 들어오는 진입 배지와 읽기 전용 외부 카드를 함께 제공합니다.",
+        pins: [
+          { x: 12, y: 53, label: "← 1장: 13층 급정거에서 진입", text: "다른 챕터에서 현재 챕터로 들어오는 연결이 있으면 노드 카드 상단과 우측 인스펙터 상단에 진입 출처가 자동 표시됩니다." },
+          { x: 61, y: 44, label: "외부 챕터 · 읽기 전용 카드", text: "다른 챕터로 나가는 대상은 파생 노드·출력 엣지를 숨긴 점선 카드로 보이며, 더블클릭 시 해당 챕터 디테일로 바로 이동합니다." },
+          { x: 68, y: 18, label: "+ 다른 챕터 노드 참조", text: "현재 챕터 노드의 출력 포트를 다른 챕터 노드에 드롭다운으로 손쉽게 연결합니다." }
+        ]
+      },
+      {
+        file: "04-game-flow-overview.png",
+        title: "04. 2. 게임 구성 전체 순서도",
+        desc: "모든 챕터의 노드를 하나의 순서도에서 통합 리뷰합니다. 각 노드 헤더에 챕터 배지가 표시되며 역방향 루프는 핑크 점선(↺ 루프)으로 구분됩니다.",
+        pins: [
+          { x: 32, y: 13, label: "노드 생성 & 자동 정렬 툴바", text: "+ Scene, + Branch, + Condition, + Trap, + Ending 노드 추가 및 Dagre 기반 자동 정렬을 실행합니다." },
+          { x: 18, y: 66, label: "역방향 루프 (↺ 루프)", text: "branch를 경유하는 안전한 루프 간선은 핑크 점선 애니메이션으로 강조 표시됩니다." },
+          { x: 86, y: 40, label: "소속 챕터 & 선택지 인스펙터", text: "선택한 노드의 소속 챕터 변경, 파라미터 연산, 선택지 및 조건을 실시간 편집합니다." }
+        ]
+      },
+      {
+        file: "05-inspector-beats.png",
+        title: "05. 씬 타임라인 4종 비트 편집",
+        desc: "하나의 씬 안에서 VN 대사, AUDIO(BGM/SFX), WAIT(ms 대기), CUTSCENE(2×2 4컷 패널 또는 풀스크린 CG) 4종 비트를 순서대로 조립합니다.",
+        pins: [
+          { x: 86, y: 31, label: "#1 VN 비트", text: "화자·배경 썸네일·등장 인물 표정 및 좌/중/우 위치·대사를 한 카드에서 편집합니다." },
+          { x: 86, y: 67, label: "#2 AUDIO & #3 WAIT", text: "BGM/SFX(synth:* 포함) 전환과 밀리초(ms) 단위 연출 대기를 삽입합니다." },
+          { x: 86, y: 90, label: "#4 CUTSCENE · panel_sequence", text: "패널을 4장 이상 등록하면 플레이어가 자동으로 2×2 4컷 만화 그리드로 순차 점등합니다." }
+        ]
+      },
+      {
+        file: "06-characters-tab.png",
+        title: "06. 3. 등장 인물 최상위 탭",
+        desc: "캐릭터의 역할(role), 설정 메모(description), 이름표 색상, 크기/높이 보정 7:10 미니 스테이지, 표정 일괄 드래그 매핑을 전담합니다.",
+        pins: [
+          { x: 42, y: 42, label: "역할 & 캐릭터 설명/설정 메모", text: "기획·작화·연출 팀이 함께 참고할 역할(role)과 캐릭터 설정 메모(description)를 JSON에 직접 보관합니다." },
+          { x: 91, y: 36, label: "7:10 미니 스테이지", text: "기본 크기(scale)·높이 보정(offsetY)·이름표 색상을 실제 무대 비율로 즉시 미리봅니다." },
+          { x: 45, y: 76, label: "표정 일괄 드래그 & 6종+커스텀 슬롯", text: "yujin_default.png, yujin_panic.png 등을 한꺼번에 끌어다 놓으면 파일명 규칙으로 슬롯에 자동 배치됩니다." }
+        ]
+      },
+      {
+        file: "07-cutscene-assets-tab.png",
+        title: "07. 4. 컷신 에셋 최상위 탭",
+        desc: "배경·컷신 CG·오디오를 전체/분류별 필터, 태그, 검색, 미사용 필터로 탐색하고 각 카드에서 용도/연출 메모와 오디오 미리듣기를 바로 실행합니다.",
+        pins: [
+          { x: 15, y: 20, label: "통합 분류 필터", text: "전체(11) · 배경(2) · 컷신 CG(5) · 오디오(4)와 태그 필, 미사용만 보기를 조합해 필터링합니다." },
+          { x: 30, y: 53, label: "다크 테마 용도/연출 메모", text: "각 에셋의 사용 의도와 연출 메모(description)를 카드 안에서 즉시 편집·저장합니다." },
+          { x: 64, y: 74, label: "오디오 미리듣기 & 사용처 점프", text: "synth:* 및 오디오 파일을 바로 청음하고, 'N개 노드 사용 중' 배지 클릭으로 순서도 노드로 점프합니다." }
+        ]
+      },
+      {
+        file: "08-parameters-conditions.png",
+        title: "08. [파라미터] 관리 모달 & 조건 분기",
+        desc: "정수형(int) 히든 파라미터의 초기값, 최소/최대 클램핑 범위, 설명, 사용 중인 노드 개수를 관리하고 ID 변경·안전 삭제를 지원합니다.",
+        pins: [
+          { x: 51, y: 16, label: "파라미터 탭 (INT · RUN)", text: "에디터의 [파라미터 관리] 버튼에서 열리며 모든 파라미터는 정수형(int)·런 범위(run)로 동작합니다." },
+          { x: 24, y: 36, label: "단서 (clue) & 신뢰도 (trust)", text: "초기값·min·max·설명을 지정하며, ID 변경 시 모든 노드 연산/조건 참조가 자동 치환됩니다." },
+          { x: 85, y: 23, label: "+ 새 파라미터 추가", text: "새 변수를 등록하면 Branch 조건부 선택지와 Condition 자동 분기에서 즉시 선택할 수 있습니다." }
+        ]
+      },
+      {
+        file: "09-retry-cutscene-timeline.png",
+        title: "09. Game Over [본편 씬] / [↺ 재시도 씬] 타임라인 편집",
+        desc: "Game Over 노드에 데자뷔 컷신을 지정하면 인스펙터에서 [본편 씬]과 [↺ 재시도 씬] 타임라인을 원클릭 전환하며 직접 편집할 수 있습니다.",
+        pins: [
+          { x: 86, y: 38, label: "Game Over 전용 데자뷔 컷신", text: "복귀 Branch 설정보다 우선 적용되며 '최초 1회만(once)' 또는 '매번 재생(always)'을 고릅니다." },
+          { x: 80, y: 58, label: "[본편 씬] / [↺ 재시도 씬] 전환", text: "파일을 따로 열지 않고도 같은 인스펙터에서 scenes/retry_dejavu.json의 비트를 직접 수정합니다." },
+          { x: 86, y: 80, label: "재시도 씬 비트 타임라인", text: "AUDIO → WAIT → flash 전환 VN 대사로 직전 분기 회귀 순간의 데자뷔를 연출합니다." }
+        ]
+      },
+      {
+        file: "10-validator-panel.png",
+        title: "10. 8대 그래프 정적 검증기 패널",
+        desc: "시작 노드, 막다른 길, 깨진 노드/씬/에셋/파라미터 참조, Auto-only 무한 루프, 고아 노드, 무분기 게임오버 등 8대 규칙(16종 코드)을 실시간 검증합니다.",
+        pins: [
+          { x: 81, y: 13, label: "실시간 검증 상태 배지", text: "오류 0·경고 0이면 녹색 [검증 정상]으로 표시되고, 문제가 생기면 건수를 즉시 알립니다." },
+          { x: 28, y: 94, label: "8대 검증기 결과 드로어", text: "오류/경고 항목을 클릭하면 해당 노드로 즉시 포커스 이동해 빠르게 수정할 수 있습니다." },
+          { x: 86, y: 74, label: "Condition IF/ELSE 규칙", text: "필수 ELSE 기본 경로와 파라미터 유효성까지 정적 검증기가 함께 확인합니다." }
+        ]
+      },
+      {
+        file: "11-preview-debug-hud.png",
+        title: "11. 실시간 프리뷰 & PARAMS (INT) 디버그 HUD",
+        desc: "에디터 상단 [처음부터] 또는 [선택 노드부터]로 즉시 플레이하며, 상단 PARAMS (INT) 디버그 HUD에서 파라미터를 실시간 조작할 수 있습니다.",
+        pins: [
+          { x: 26, y: 15, label: "PARAMS (INT) 디버그 HUD", text: "단서·신뢰도 정수 값을 -1/+1 또는 직접 입력으로 바꿔가며 조건 분기를 즉시 테스트합니다." },
+          { x: 64, y: 10, label: "디버그 HUD 토글", text: "디버그 바를 접거나 펼쳐 실제 플레이어 화면과 동일한 구도를 확인할 수 있습니다." },
+          { x: 50, y: 82, label: "VN 대화창 & 화자 색상", text: "캐릭터에 지정한 themeColor가 이름표에 자동 반영되고 타자기 효과로 대사가 출력됩니다." }
+        ]
+      },
+      {
+        file: "12-player-gameplay.png",
+        title: "12. 플레이어 게임플레이 & 분기 선택지",
+        desc: "디버그 HUD를 숨긴 실제 플레이 화면입니다. 배경·스탠딩 위에 분기 프롬프트와 숫자 단축키(1~9)가 붙은 선택지가 표시됩니다.",
+        pins: [
+          { x: 50, y: 42, label: "BRANCH 프롬프트 카드", text: "Branch 노드의 제목과 질문 프롬프트가 중앙 오버레이 카드로 강조 표시됩니다." },
+          { x: 50, y: 58, label: "숫자 단축키 선택지 (1~3)", text: "마우스 클릭 또는 키보드 1~9로 선택할 수 있으며, 조건 미충족 선택지는 잠금(🔒)과 힌트가 표시됩니다." },
+          { x: 72, y: 10, label: "분기 지도 (잠금 → 엔딩 후 해금)", text: "첫 스토리 엔딩을 달성하기 전까지는 잠겨 있다가 첫 엔딩 직후 자동으로 해금됩니다." }
+        ]
+      },
+      {
+        file: "13-player-branchmap.png",
+        title: "13. 인게임 분기 지도 (??? 마스킹) & 엔딩 진행도",
+        desc: "Single Source of Truth 철학에 따라 에디터의 graph.json이 그대로 인게임 분기 지도가 됩니다. 미탐색 경로는 UNEXPLORED ???로 보호됩니다.",
+        pins: [
+          { x: 29, y: 14, label: "엔딩 · 방문 노드 · 함정 회귀 통계", text: "해금된 엔딩 수(1/2), 방문 노드 수(6/9), 함정 회귀 횟수를 한눈에 보여줍니다." },
+          { x: 42, y: 47, label: "방문 분기점 ↺ 점프", text: "방문한 분기점을 클릭하면 해당 시점의 스테이지와 파라미터 스냅샷으로 즉시 회귀합니다." },
+          { x: 64, y: 29, label: "UNEXPLORED ??? 마스킹", text: "아직 가보지 않은 노드와 숨겨진 엔딩은 스포일러 방지를 위해 ???로 자동 마스킹됩니다." }
+        ]
+      },
+      {
+        file: "14-export-standalone.png",
+        title: "14. [게임 내보내기] Web Standalone 클린 배포 완료",
+        desc: "8대 검증 통과 후 Asset Tree-Shaking을 실행해 미사용 에셋·고아 씬 0%, 에디터 코드 0%의 초경량 웹 배포판과 ZIP을 생성합니다.",
+        pins: [
+          { x: 35, y: 33, label: "8규칙 검증 & Tree-Shaking 요약", text: "오류 0·경고 0 통과 및 필수 에셋 11/11 복사, 미사용 에셋 0·고아 씬 0 자동 제외를 사전 확인합니다." },
+          { x: 35, y: 52, label: "Stage 1 Web Standalone / Stage 2 Godot 4", text: "즉시 사용 가능한 Web Standalone(itch.io · file://)과 예정된 Godot 4 네이티브 타깃을 선택합니다." },
+          { x: 50, y: 69, label: "클린 빌드 완료 & ZIP 다운로드", text: "39ms 만에 303.9 KB 클린 패키지가 <branchcut>/exports/midnight-elevator/web에 조립됩니다." }
+        ]
+      }
+    ];
+
+    let shotIdx = 0;
+    let activePinIdx = 0;
+    const shotBadge = document.getElementById("shotBadge");
+    const shotTitle = document.getElementById("shotTitle");
+    const shotImg = document.getElementById("shotImg");
+    const shotDesc = document.getElementById("shotDesc");
+    const shotPins = document.getElementById("shotPins");
+    const shotPinButtons = document.getElementById("shotPinButtons");
+    const hotspotDetail = document.getElementById("hotspotDetail");
+    const shotThumbs = document.getElementById("shotThumbs");
+
+    function renderHotspotDetail() {
+      const s = shots[shotIdx];
+      const p = s.pins[activePinIdx] || s.pins[0];
+      hotspotDetail.innerHTML = `<div style="font-size:12px; color:var(--accent); font-weight:800; margin-bottom:4px;">PIN #${activePinIdx + 1} · ${p.label}</div><div style="font-size:13.5px;">${p.text}</div>`;
+      shotPins.querySelectorAll(".hotspot-pin").forEach((el, i) => el.classList.toggle("active", i === activePinIdx));
+      shotPinButtons.querySelectorAll("button").forEach((el, i) => el.classList.toggle("active", i === activePinIdx));
+    }
+
+    function renderShot() {
+      const s = shots[shotIdx];
+      activePinIdx = 0;
+      shotBadge.textContent = `${String(shotIdx + 1).padStart(2, "0")} / ${shots.length}`;
+      shotTitle.textContent = s.title;
+      shotImg.src = `./screenshots/${s.file}`;
+      shotImg.alt = s.title;
+      shotDesc.textContent = s.desc;
+      shotPins.innerHTML = s.pins.map((p, i) =>
+        `<button type="button" class="hotspot-pin ${i === 0 ? "active" : ""}" style="left:${p.x}%; top:${p.y}%;" data-pin="${i}" title="${p.label}">${i + 1}</button>`
+      ).join("");
+      shotPinButtons.innerHTML = s.pins.map((p, i) =>
+        `<button type="button" class="btn btn-sm ${i === 0 ? "active" : ""}" data-pin="${i}">#${i + 1} ${p.label}</button>`
+      ).join("");
+      shotPins.querySelectorAll("button").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); activePinIdx = Number(b.dataset.pin); renderHotspotDetail(); }));
+      shotPinButtons.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { activePinIdx = Number(b.dataset.pin); renderHotspotDetail(); }));
+      shotThumbs.querySelectorAll(".thumb-btn").forEach((t, i) => t.classList.toggle("active", i === shotIdx));
+      renderHotspotDetail();
+    }
+
+    shotThumbs.innerHTML = shots.map((s, i) =>
+      `<button type="button" class="thumb-btn" data-shot="${i}"><img src="./screenshots/${s.file}" alt="${s.title}" loading="lazy" /><span>${s.title}</span></button>`
+    ).join("");
+    shotThumbs.querySelectorAll(".thumb-btn").forEach((b) => b.addEventListener("click", () => { shotIdx = Number(b.dataset.shot); renderShot(); }));
+    document.getElementById("shotPrev").addEventListener("click", () => { shotIdx = (shotIdx - 1 + shots.length) % shots.length; renderShot(); });
+    document.getElementById("shotNext").addEventListener("click", () => { shotIdx = (shotIdx + 1) % shots.length; renderShot(); });
+
+    // Lightbox
+    const lightbox = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lbImg");
+    const lbCaption = document.getElementById("lbCaption");
+    function openLightbox() {
+      const s = shots[shotIdx];
+      lbImg.src = `./screenshots/${s.file}`;
+      lbCaption.textContent = `${s.title} — ${s.desc}`;
+      lightbox.classList.add("open");
+    }
+    document.getElementById("shotZoom").addEventListener("click", openLightbox);
+    shotImg.addEventListener("click", openLightbox);
+    document.getElementById("lbClose").addEventListener("click", () => lightbox.classList.remove("open"));
+    document.getElementById("lbPrev").addEventListener("click", () => { shotIdx = (shotIdx - 1 + shots.length) % shots.length; renderShot(); openLightbox(); });
+    document.getElementById("lbNext").addEventListener("click", () => { shotIdx = (shotIdx + 1) % shots.length; renderShot(); openLightbox(); });
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) lightbox.classList.remove("open"); });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") lightbox.classList.remove("open"); });
+    renderShot();
+
+    // ---------- Widget 1: Mini BranchCut Player Simulator ----------
+    const simState = {
+      node: "intro",
+      clue: 0,
+      trust: 0,
+      clueOnce: false,
+      trustOnce: false,
+      dejavuPlayed: false,
+      visited: new Set(["intro"]),
+      endings: new Set()
+    };
+
+    const simNodes = {
+      intro: {
+        label: "1장 · 자정 00:00 — 13층 급정거",
+        bg: "./example-project/assets/bg/elevator_interior.svg",
+        char: "./example-project/assets/char/yujin_panic.svg",
+        speaker: "유진",
+        text: "갑자기 정전이라고...? 13층 표시등이 붉게 깜빡이며 멈춰 섰어. 먼저 제어반 주변을 확인하자.",
+        choices: () => [{ text: "제어반 앞으로 이동한다 ▸", next: "branch1" }]
+      },
+      branch1: {
+        label: "1장 · 정전된 엘리베이터 제어반 (BRANCH)",
+        bg: "./example-project/assets/bg/elevator_interior.svg",
+        char: "./example-project/assets/char/yujin_default.svg",
+        speaker: "BRANCH 선택",
+        text: "붉은 비상등만 깜빡인다. 먼저 무엇을 확인할까?",
+        choices: () => [
+          { text: "1) 벽면 점검표와 비상 키박스를 살핀다 (역방향 루프 · 단서 +10)", next: "clue" },
+          { text: "2) 억지로 문을 벌려 승강로로 나간다 (함정 · 2×2 4컷 패널)", next: "trap" },
+          { text: "3) 비상 인터폰으로 경비실에 호출한다 (2장 이동 · 신뢰도 +10)", next: "intercom" }
+        ]
+      },
+      clue: {
+        label: "1장 · 숨겨진 점검표 단서 확보 (SCENE)",
+        bg: "./example-project/assets/bg/elevator_interior.svg",
+        char: "./example-project/assets/char/yujin_smile.svg",
+        speaker: "유진",
+        onEnter: () => { if (!simState.clueOnce) { simState.clueOnce = true; simState.clue += 10; } },
+        text: "점검표 뒷면에서 마스터 코드 '0013'을 찾았어! (단서 +10, once_per_run 적용) 다시 제어반으로 돌아가자.",
+        choices: () => [{ text: "↺ 정전된 엘리베이터 제어반으로 복귀 ▸", next: "branch1" }]
+      },
+      trap: {
+        label: "1장 · 함정: 암흑의 엘리베이터 샤프트 (GAME OVER)",
+        bg: "./example-project/assets/bg/elevator_interior.svg",
+        char: "",
+        panels: [
+          { img: "./example-project/assets/cg/panel_1_flicker.svg", cap: "1컷 — 비상등 점멸" },
+          { img: "./example-project/assets/cg/panel_2_door.svg", cap: "2컷 — 벌어진 문 틈" },
+          { img: "./example-project/assets/cg/panel_3_cable.svg", cap: "3컷 — 와이어 파단" },
+          { img: "./example-project/assets/cg/panel_4_fall.svg", cap: "4컷 — 승강로 추락!" }
+        ],
+        speaker: "GAME OVER · TRAP_01_SHAFT",
+        text: "강제 개방은 치명적인 함정이었다. BranchCut에서는 직전 분기점으로 즉시 회귀할 수 있다.",
+        choices: () => [{ text: "↺ 직전 분기점으로 회귀 (데자뷔 컷신 재생)", next: "dejavu" }]
+      },
+      dejavu: {
+        label: "1장 · ↺ 재시도 데자뷔 컷신 (retry_dejavu.json)",
+        bg: "./example-project/assets/bg/elevator_interior.svg",
+        char: "./example-project/assets/char/yujin_panic.svg",
+        speaker: "유진 · ↺ 데자뷔",
+        onEnter: () => { simState.dejavuPlayed = true; },
+        text: "헉...! 방금 문을 억지로 열다가 추락하는 끔찍한 데자뷔를 봤어. 절대 문을 건드리지 말고 점검표나 인터폰을 확인하자!",
+        choices: () => [{ text: "제어반 선택지로 돌아가기 ▸", next: "branch1" }]
+      },
+      intercom: {
+        label: "2장 · 경비원 민호의 무전 연결 (SCENE)",
+        bg: "./example-project/assets/bg/elevator_interior.svg",
+        char: "./example-project/assets/char/minho_default.svg",
+        speaker: "민호",
+        onEnter: () => { if (!simState.trustOnce) { simState.trustOnce = true; simState.trust += 10; } },
+        text: "여기는 1층 방재실 민호입니다! 침착하게 협조해 주셔서 감사합니다. (신뢰도 +10) 수동 리셋 권한을 열어 드릴게요.",
+        choices: () => [{ text: "수동 리셋 시퀀스 선택으로 ▸", next: "branch2" }]
+      },
+      branch2: {
+        label: "2장 · 수동 리셋 시퀀스 선택 (BRANCH)",
+        bg: "./example-project/assets/bg/elevator_interior.svg",
+        char: "./example-project/assets/char/yujin_default.svg",
+        speaker: "BRANCH 선택",
+        text: "민호가 원격 잠금을 풀 준비를 마쳤다. 어떤 절차를 실행할까?",
+        choices: () => [
+          { text: "1) 표준 수동 리셋으로 1층까지 하강한다 (신뢰도 10 이상 → 엔딩 1)", next: "end_lobby" },
+          {
+            text: simState.clue >= 10
+              ? "2) 점검표의 13층 마스터 코드(0013)를 입력한다 (단서 10 충족 ✓ → 진엔딩)"
+              : "🔒 2) 13층 마스터 코드 입력 — 1장에서 점검표 단서 필요 (단서 10 이상)",
+            next: "end_true",
+            locked: simState.clue < 10
+          }
+        ]
+      },
+      end_lobby: {
+        label: "3장 · 엔딩 1: 1층 로비로의 귀환 (END_01_LOBBY)",
+        bg: "./example-project/assets/bg/lobby_night.svg",
+        char: "./example-project/assets/char/yujin_smile.svg",
+        speaker: "ENDING 1 달성",
+        onEnter: () => { simState.endings.add("END_01_LOBBY"); },
+        text: "민호 씨 덕분에 1층 로비로 안전하게 귀환했다! 첫 엔딩 달성으로 인게임 분기 지도가 해금되었다.",
+        choices: () => [{ text: "↺ 제어반 분기로 점프해 진엔딩 공략하기", next: "branch1" }]
+      },
+      end_true: {
+        label: "3장 · 진엔딩: 자정의 13층 기록 (END_02_TRUE_MIDNIGHT)",
+        bg: "./example-project/assets/cg/cg_true_exit.svg",
+        char: "./example-project/assets/char/yujin_smile.svg",
+        speaker: "TRUE ENDING 달성",
+        onEnter: () => { simState.endings.add("END_02_TRUE_MIDNIGHT"); },
+        text: "마스터 코드 0013 입력 완료! 13층 정전 로그의 진실을 밝혀내고 고요한 1층 로비로 걸어 나왔다.",
+        choices: () => [{ text: "↺ 처음부터 다시 체험하기", next: "__reset__" }]
+      }
+    };
+
+    const simMapOrder = [
+      ["intro", "13층 급정거"], ["branch1", "제어반 분기"], ["clue", "단서 확보"],
+      ["trap", "함정(4컷)"], ["intercom", "민호 무전"], ["branch2", "리셋 분기"],
+      ["end_lobby", "엔딩1 로비"], ["end_true", "진엔딩 13층"]
+    ];
+
+    function renderSim() {
+      const def = simNodes[simState.node];
+      document.getElementById("simNodeLabel").textContent = def.label;
+      document.getElementById("simClue").textContent = String(simState.clue);
+      document.getElementById("simTrust").textContent = String(simState.trust);
+      document.getElementById("simBg").src = def.bg;
+      const charEl = document.getElementById("simChar");
+      if (def.char) { charEl.src = def.char; charEl.style.display = "block"; }
+      else { charEl.style.display = "none"; }
+      const panelsEl = document.getElementById("simPanels");
+      if (def.panels) {
+        panelsEl.style.display = "grid";
+        panelsEl.innerHTML = def.panels.map((p) => `<div class="sim-panel-card"><img src="${p.img}" alt="${p.cap}" /><div>${p.cap}</div></div>`).join("");
+      } else {
+        panelsEl.style.display = "none";
+        panelsEl.innerHTML = "";
+      }
+      document.getElementById("simSpeaker").textContent = def.speaker;
+      document.getElementById("simText").textContent = def.text;
+      const choicesEl = document.getElementById("simChoices");
+      choicesEl.innerHTML = "";
+      def.choices().forEach((c) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sim-choice";
+        btn.textContent = c.text;
+        btn.disabled = Boolean(c.locked);
+        btn.addEventListener("click", () => {
+          if (c.next === "__reset__") { resetSim(); return; }
+          simState.node = c.next;
+          simState.visited.add(c.next);
+          if (simNodes[c.next].onEnter) simNodes[c.next].onEnter();
+          renderSim();
+        });
+        choicesEl.appendChild(btn);
+      });
+
+      const strip = document.getElementById("simMapStrip");
+      strip.innerHTML = `<strong style="color:#94a3b8; margin-right:6px;">분기 지도 (${simState.endings.size}/2 엔딩):</strong>` +
+        simMapOrder.map(([id, title]) => {
+          const isCur = simState.node === id;
+          const visited = simState.visited.has(id);
+          const isEnd = (id === "end_lobby" || id === "end_true") && visited;
+          const cls = isCur ? "map-chip current" : isEnd ? "map-chip ending" : visited ? "map-chip visited" : "map-chip";
+          return `<span class="${cls}">${visited ? title : "???"}</span>`;
+        }).join("");
+    }
+    function resetSim() {
+      simState.node = "intro"; simState.clue = 0; simState.trust = 0;
+      simState.clueOnce = false; simState.trustOnce = false; simState.dejavuPlayed = false;
+      simState.visited = new Set(["intro"]); simState.endings = new Set();
+      renderSim();
+    }
+    document.getElementById("simReset").addEventListener("click", resetSim);
+    renderSim();
+
+    // ---------- Widget 2: Parameter & Condition Lab ----------
+    const labState = { clue: 0, trust: 0, appliedKeys: new Set() };
+    function renderLab(formulaText, logText) {
+      document.getElementById("labClueVal").textContent = String(labState.clue);
+      document.getElementById("labTrustVal").textContent = String(labState.trust);
+      if (formulaText !== undefined) document.getElementById("labFormula").textContent = formulaText;
+      if (logText !== undefined) document.getElementById("labLog").textContent = logText;
+      const choicePass = labState.clue >= 10;
+      const condPass = labState.trust >= 10;
+      document.getElementById("labChoiceEval").innerHTML =
+        `Branch 조건부 선택지 (<code>clue &gt;= 10</code>): ` +
+        (choicePass ? `<span class="badge-ok">해금됨 ✓ (진엔딩 선택 가능)</span>` : `<span class="badge-warn">잠김 🔒 (show_locked + 힌트)</span>`);
+      document.getElementById("labCondEval").innerHTML =
+        `Condition 자동 분기 (<code>trust &gt;= 10</code>): ` +
+        (condPass ? `<span class="badge-ok">IF 통과 → 1층 로비 안전 도착</span>` : `<span class="badge-err">ELSE 이동 → 함정: 샤프트</span>`);
+    }
+    function applyLabOp() {
+      const v = document.getElementById("labVar").value;
+      const op = document.getElementById("labOp").value;
+      const rawVal = Number(document.getElementById("labVal").value) || 0;
+      const policy = document.getElementById("labPolicy").value;
+      const onceKey = `${v}:${op}:${rawVal}`;
+      if (policy === "once_per_run" && labState.appliedKeys.has(onceKey)) {
+        renderLab("중복 실행 차단 (once_per_run)", `이미 이번 회차에서 적용된 연산(${onceKey})이므로 값이 유지됩니다.`);
+        return;
+      }
+      const prev = labState[v];
+      let rawNext = prev;
+      if (op === "add") rawNext = prev + Math.trunc(rawVal);
+      else if (op === "sub") rawNext = prev - Math.trunc(rawVal);
+      else if (op === "mul") rawNext = Math.trunc(prev * rawVal);
+      else if (op === "set") rawNext = Math.trunc(rawVal);
+      const clamped = Math.max(0, Math.min(30, rawNext));
+      labState[v] = clamped;
+      if (policy === "once_per_run") labState.appliedKeys.add(onceKey);
+      const expr = op === "mul" ? `Math.trunc(${prev} × ${rawVal}) = ${rawNext}` : `${prev} ${op} ${Math.trunc(rawVal)} = ${rawNext}`;
+      renderLab(
+        `${expr} → 클램핑 [0..30] = ${clamped}`,
+        `${v}: ${prev} → ${clamped} (${policy === "once_per_run" ? "이번 회차 1회 기록됨" : "항상 적용"})`
+      );
+    }
+    document.getElementById("labApply").addEventListener("click", applyLabOp);
+    document.getElementById("labTryMul").addEventListener("click", () => {
+      labState.clue = 7;
+      document.getElementById("labVar").value = "clue";
+      document.getElementById("labOp").value = "mul";
+      document.getElementById("labVal").value = "1.5";
+      document.getElementById("labPolicy").value = "always";
+      applyLabOp();
+    });
+    document.getElementById("labReset").addEventListener("click", () => {
+      labState.clue = 0; labState.trust = 0; labState.appliedKeys.clear();
+      renderLab("초기화 완료", "clue = 0, trust = 0, appliedOnceEffectKeys 비워짐");
+    });
+    renderLab();
+
+    // ---------- 8 Static Validators (16 Codes) Table ----------
+    const validatorCodes = [
+      ["START_NODE_MISSING", "error", "graph.startNodeId가 존재하지 않음", "시작 노드를 선택해 우측 인스펙터 상단 [시작 지정] 클릭"],
+      ["DUPLICATE_NODE_ID", "error", "동일한 node.id가 2개 이상 존재", "중복된 노드 ID를 고유하게 수정"],
+      ["DUPLICATE_CHOICE_ID", "error", "같은 Branch 안에 중복 choice.id 존재", "중복 선택지 삭제 후 재생성"],
+      ["DUPLICATE_RULE_ID", "error", "같은 Condition 안에 중복 rule.id 존재", "중복 룰 삭제 후 재생성"],
+      ["DUPLICATE_ENDING_CODE", "error", "서로 다른 종료 노드가 같은 endingCode 사용", "인스펙터 엔딩 코드를 고유하게 변경"],
+      ["DEAD_END_NODE", "error", "Scene nextNodeId 누락, Branch 선택지 0개, Condition ELSE 누락", "출력 대상 노드 연결 또는 선택지/기본 경로 추가"],
+      ["BROKEN_NODE_REF", "error", "존재하지 않는 노드 ID 참조", "인스펙터 드롭다운에서 유효한 노드로 재연결"],
+      ["BROKEN_SCENE_REF", "error", "sceneRef 또는 onRetryFromGameOver.sceneRef 파일 누락", "scenes/ 파일 생성 또는 존재하는 씬 선택"],
+      ["BROKEN_ASSET_REF", "error", "미등록 배경·CG·오디오·캐릭터·표정 참조", "3. 등장 인물 / 4. 컷신 에셋에서 등록 또는 비트 수정"],
+      ["BROKEN_VARIABLE_REF", "error", "effects / conditions에서 미등록 파라미터 참조", "[파라미터 관리]에서 변수 생성 또는 참조 삭제"],
+      ["SCENE_ONLY_CYCLE", "error", "branch/ending 없이 scene·condition만으로 무한 루프 형성", "루프 사이에 branch 노드를 배치하거나 탈출 간선 추가"],
+      ["EMPTY_PANEL_SEQUENCE", "error", "panel_sequence 비트에 패널이 0장", "해당 비트에 컷신 CG 패널을 1장 이상 추가"],
+      ["UNREACHABLE_NODE", "warning", "startNodeId에서 도달할 수 없는 고아 노드", "선행 노드와 연결하거나 불필요한 노드 삭제"],
+      ["UNBRANCHED_GAME_OVER", "warning", "branch를 거치지 않고 도달 가능한 game_over", "앞단에 branch 노드를 배치(미배치 시 시작 노드로 회귀)"],
+      ["ALL_CHOICES_CONDITIONAL", "warning", "branch의 모든 선택지에 조건이 걸려 전부 잠길 위험", "최소 1개의 무조건(기본) 선택지 추가"],
+      ["EMPTY_SCENE", "warning", "참조된 씬의 beats 배열이 비어 있음", "타임라인에서 + VN 등 비트를 1개 이상 추가"]
+    ];
+    const valBody = document.getElementById("valTableBody");
+    function renderValTable(filter) {
+      valBody.innerHTML = validatorCodes
+        .filter((row) => filter === "all" || row[1] === filter)
+        .map(([code, sev, cause, fix]) =>
+          `<tr><td><code>${code}</code></td><td><span class="sev-${sev}">${sev === "error" ? "Error" : "Warning"}</span></td><td>${cause}</td><td>${fix}</td></tr>`
+        ).join("");
+    }
+    document.querySelectorAll("[data-val-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-val-filter]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderValTable(btn.dataset.valFilter);
+      });
+    });
+    renderValTable("all");
+  })();
+  </script>
+</body>
+</html>

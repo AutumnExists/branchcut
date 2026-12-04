@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <defs>
+    <radialGradient id="g1" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#7f1d1d" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="1"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#g1)"/>
+  <rect x="210" y="120" width="380" height="120" rx="14" fill="#090d16" stroke="#ef4444" stroke-width="5"/>
+  <text x="400" y="196" fill="#fecaca" font-family="monospace" font-size="60" font-weight="800" text-anchor="middle">ALARM 13F</text>
+  <g stroke="#fca5a5" stroke-width="4" opacity="0.65">
+    <line x1="80" y1="60" x2="180" y2="120"/>
+    <line x1="720" y1="60" x2="620" y2="120"/>
+    <line x1="100" y1="380" x2="210" y2="300"/>
+    <line x1="700" y1="380" x2="590" y2="300"/>
+  </g>
+</svg>

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "retry_dejavu",
+  "beats": [
+    {
+      "type": "audio",
+      "sfx": "sfx_chime"
+    },
+    {
+      "type": "wait",
+      "durationMs": 280
+    },
+    {
+      "type": "vn",
+      "bg": "bg_elevator_dark",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "panic", "slot": "center" }
+      ],
+      "transition": "flash",
+      "text": "헉...! 방금 문을 억지로 열다가 추락하는 끔찍한 데자뷔를 봤어. 절대 문을 건드리지 말고 점검표나 인터폰을 확인하자!"
+    }
+  ]
+}

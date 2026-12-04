@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "s01_halt",
+  "beats": [
+    {
+      "type": "audio",
+      "bgm": "bgm_elevator",
+      "sfx": "sfx_alarm_snap",
+      "fadeMs": 250
+    },
+    {
+      "type": "vn",
+      "bg": "bg_elevator_dark",
+      "speaker": null,
+      "text": "자정 00:00. 13층 표시등이 붉게 점멸하며 엘리베이터가 강한 충격과 함께 멈춰 섰다.",
+      "transition": "shake"
+    },
+    {
+      "type": "vn",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "panic", "slot": "center" }
+      ],
+      "text": "갑자기 정전이라고...? 층수 버튼이 하나도 먹지 않아."
+    },
+    {
+      "type": "vn",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "default", "slot": "center" }
+      ],
+      "text": "진정하자. 비상 제어반과 벽면 점검표, 그리고 인터폰이 남아 있어."
+    }
+  ]
+}

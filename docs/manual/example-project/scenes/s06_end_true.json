@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "s06_end_true",
+  "beats": [
+    {
+      "type": "audio",
+      "bgm": "bgm_relief",
+      "sfx": "sfx_chime",
+      "fadeMs": 300
+    },
+    {
+      "type": "wait",
+      "durationMs": 350
+    },
+    {
+      "type": "vn",
+      "bg": "bg_lobby_night",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "smile", "slot": "left" },
+        { "id": "minho", "expression": "default", "slot": "right" }
+      ],
+      "transition": "fade",
+      "text": "마스터 코드 0013 입력 완료! 13층 정전 로그와 비상 제어 기록이 통째로 열렸어."
+    },
+    {
+      "type": "cutscene",
+      "mode": "fullscreen_cg",
+      "image": "cg_true_exit",
+      "transition": "fade",
+      "caption": "진엔딩 달성 — 자정의 13층 기록을 밝혀내고 고요한 1층 로비로 걸어 나왔다."
+    }
+  ]
+}

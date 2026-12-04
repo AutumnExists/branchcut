@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "s05_end_lobby",
+  "beats": [
+    {
+      "type": "audio",
+      "bgm": "bgm_relief",
+      "sfx": "sfx_chime",
+      "fadeMs": 300
+    },
+    {
+      "type": "vn",
+      "bg": "bg_lobby_night",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "smile", "slot": "left" },
+        { "id": "minho", "expression": "default", "slot": "right" }
+      ],
+      "transition": "fade",
+      "text": "드디어 1층 로비에 도착했어! 민호 씨, 덕분에 무사히 내려왔습니다."
+    },
+    {
+      "type": "cutscene",
+      "mode": "fullscreen_cg",
+      "image": "cg_true_exit",
+      "transition": "fade",
+      "caption": "엔딩 1 달성 — 자정의 로비로 안전하게 귀환했다. 분기 지도가 해금되었다!"
+    }
+  ]
+}

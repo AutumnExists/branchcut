@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "midnight-elevator",
+  "title": "자정의 엘리베이터 (Midnight Elevator)",
+  "locale": "ko-KR",
+  "rewind": {
+    "allowGameOverRetry": true,
+    "unlockFlowchartOnFirstEnding": true
+  },
+  "assets": {
+    "backgrounds": {
+      "bg_elevator_dark": {
+        "path": "assets/bg/elevator_interior.svg",
+        "label": "13층 정전된 엘리베이터 내부",
+        "description": "비상등이 붉게 깜빡이는 밀폐 승강기. 1장 도입부와 2장 무전 연출 배경.",
+        "tags": ["1장", "엘리베이터", "어둠"]
+      },
+      "bg_lobby_night": {
+        "path": "assets/bg/lobby_night.svg",
+        "label": "자정의 1층 유리 로비",
+        "description": "안전 하강 후 마주하는 고요한 1층 로비와 새벽빛. 3장 결말 배경.",
+        "tags": ["3장", "로비", "탈출"]
+      }
+    },
+    "characters": {
+      "yujin": {
+        "name": "유진",
+        "role": "야근 개발자 · 주인공",
+        "description": "자정 직전 퇴근길에 13층 엘리베이터에 갇힌 주인공. 냉정하게 점검표와 인터폰 단서를 조합해 탈출을 시도한다.",
+        "themeColor": "#38bdf8",
+        "scale": 1,
+        "offsetY": 0,
+        "defaultExpression": "default",
+        "expressions": {
+          "default": { "path": "assets/char/yujin_default.svg", "label": "기본" },
+          "panic": { "path": "assets/char/yujin_panic.svg", "label": "당황" },
+          "smile": { "path": "assets/char/yujin_smile.svg", "label": "미소" }
+        }
+      },
+      "minho": {
+        "name": "민호",
+        "role": "야간 시설 경비원",
+        "description": "1층 방재실에서 비상 인터폰으로 유진을 안내하는 경비원. 신뢰를 쌓으면 수동 리셋 시퀀스를 함께 완료한다.",
+        "themeColor": "#f59e0b",
+        "scale": 1,
+        "offsetY": 0,
+        "defaultExpression": "default",
+        "expressions": {
+          "default": { "path": "assets/char/minho_default.svg", "label": "기본" }
+        }
+      }
+    },
+    "cutscenes": {
+      "cg_panel_flicker": {
+        "path": "assets/cg/panel_1_flicker.svg",
+        "label": "4컷 1: 비상등 점멸",
+        "description": "13층 급정거와 동시에 비상등이 붉게 점멸하는 도입 컷."
+      },
+      "cg_panel_door": {
+        "path": "assets/cg/panel_2_door.svg",
+        "label": "4컷 2: 강제로 벌어진 문",
+        "description": "엘리베이터 문을 억지로 밀어 틈을 만드는 긴박한 순간."
+      },
+      "cg_panel_cable": {
+        "path": "assets/cg/panel_3_cable.svg",
+        "label": "4컷 3: 흔들리는 강철 와이어",
+        "description": "어두운 승강로 아래로 팽팽한 와이어가 떨리는 연출 컷."
+      },
+      "cg_panel_fall": {
+        "path": "assets/cg/panel_4_fall.svg",
+        "label": "4컷 4: 추락 경보",
+        "description": "비상 제동이 풀리며 샤프트 아래로 미끄러지는 Game Over 클라이맥스 컷."
+      },
+      "cg_true_exit": {
+        "path": "assets/cg/cg_true_exit.svg",
+        "label": "풀스크린 CG: 자정의 열린 로비",
+        "description": "마스터 코드로 13층 잠금을 해제하고 1층 로비로 걸어 나오는 엔딩 CG."
+      }
+    },
+    "audio": {
+      "bgm_elevator": {
+        "src": ["synth:tension"],
+        "label": "13층 정전 긴장 테마",
+        "kind": "bgm",
+        "description": "밀폐된 엘리베이터 내부의 저주파 긴장 BGM."
+      },
+      "bgm_relief": {
+        "src": ["synth:dawn"],
+        "label": "자정의 로비 안도 테마",
+        "kind": "bgm",
+        "description": "탈출 성공 및 진엔딩 해금 시 흐르는 잔잔한 테마."
+      },
+      "sfx_alarm_snap": {
+        "src": ["synth:snap"],
+        "label": "급제동 금속 충격음",
+        "kind": "sfx",
+        "description": "급정거와 샤프트 함정 4컷 컷신에서 사용하는 효과음."
+      },
+      "sfx_chime": {
+        "src": ["synth:chime"],
+        "label": "엘리베이터 도착 차임",
+        "kind": "sfx",
+        "description": "단서 획득, 데자뷔 회귀, 1층 도착 시 재생되는 맑은 차임."
+      }
+    }
+  },
+  "variables": {
+    "clue": {
+      "label": "단서",
+      "type": "int",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 30,
+      "scope": "run",
+      "description": "13층 점검표와 마스터 코드에서 모은 단서 점수 (10 이상 시 진엔딩 선택지 해금)"
+    },
+    "trust": {
+      "label": "신뢰도",
+      "type": "int",
+      "defaultValue": 0,
+      "min": 0,
+      "max": 30,
+      "scope": "run",
+      "description": "경비원 민호와의 무전 협조도 (10 이상 시 안전 하강 판정 통과)"
+    }
+  }
+}

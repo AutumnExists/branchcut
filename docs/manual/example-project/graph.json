@@ -1,0 +1,209 @@
+{
+  "schemaVersion": "0.2.0",
+  "startNodeId": "scene_01_halt",
+  "chapters": [
+    {
+      "id": "ch_01",
+      "title": "1장: 13층 급정거",
+      "summary": "자정 00:00에 멈춘 엘리베이터에서 점검표 단서를 찾거나 비상 호출을 시도한다.",
+      "color": "#38bdf8",
+      "position": { "x": 40, "y": 110 }
+    },
+    {
+      "id": "ch_02",
+      "title": "2장: 수동 리셋과 하강",
+      "summary": "경비원 민호와 무전을 연결하고 수동 리셋 또는 마스터 코드 입력을 선택한다.",
+      "color": "#a78bfa",
+      "position": { "x": 400, "y": 110 }
+    },
+    {
+      "id": "ch_03",
+      "title": "3장: 결말",
+      "summary": "신뢰도 조건 판정과 마스터 코드 결과에 따라 1층 로비 귀환 또는 진엔딩에 도달한다.",
+      "color": "#10b981",
+      "position": { "x": 760, "y": 110 }
+    }
+  ],
+  "chapterEdges": [
+    {
+      "id": "plan_ch1_ch2",
+      "sourceChapterId": "ch_01",
+      "targetChapterId": "ch_02",
+      "label": "비상 인터폰 연결"
+    },
+    {
+      "id": "plan_ch2_ch3",
+      "sourceChapterId": "ch_02",
+      "targetChapterId": "ch_03",
+      "label": "하강 및 최종 판정"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "scene_01_halt",
+      "type": "scene",
+      "title": "자정 00:00 — 13층 급정거",
+      "chapter": "1장",
+      "chapterId": "ch_01",
+      "sceneRef": "scenes/s01_halt.json",
+      "nextNodeId": "branch_01_panel",
+      "position": { "x": 40, "y": 210 }
+    },
+    {
+      "id": "branch_01_panel",
+      "type": "branch",
+      "title": "정전된 엘리베이터 제어반",
+      "chapter": "1장",
+      "chapterId": "ch_01",
+      "prompt": "붉은 비상등만 깜빡인다. 먼저 무엇을 확인할까?",
+      "onRetryFromGameOver": {
+        "sceneRef": "scenes/retry_dejavu.json",
+        "playMode": "once"
+      },
+      "choices": [
+        {
+          "id": "c_inspect_memo",
+          "text": "벽면 점검표와 비상 키박스를 살핀다",
+          "targetNodeId": "scene_02_clue"
+        },
+        {
+          "id": "c_pry_door",
+          "text": "억지로 문을 벌려 승강로로 나간다",
+          "targetNodeId": "end_trap_shaft"
+        },
+        {
+          "id": "c_call_guard",
+          "text": "비상 인터폰으로 경비실에 호출한다",
+          "targetNodeId": "scene_03_intercom"
+        }
+      ],
+      "position": { "x": 360, "y": 210 }
+    },
+    {
+      "id": "scene_02_clue",
+      "type": "scene",
+      "title": "숨겨진 점검표 단서 확보",
+      "chapter": "1장",
+      "chapterId": "ch_01",
+      "sceneRef": "scenes/s02_clue.json",
+      "nextNodeId": "branch_01_panel",
+      "effects": [
+        {
+          "variableId": "clue",
+          "op": "add",
+          "value": 10,
+          "applyPolicy": "once_per_run"
+        }
+      ],
+      "position": { "x": 360, "y": 470 }
+    },
+    {
+      "id": "end_trap_shaft",
+      "type": "ending",
+      "endingType": "game_over",
+      "endingCode": "TRAP_01_SHAFT",
+      "title": "함정: 암흑의 엘리베이터 샤프트",
+      "chapter": "1장",
+      "chapterId": "ch_01",
+      "sceneRef": "scenes/s03_trap_shaft.json",
+      "onRetryFromGameOver": {
+        "sceneRef": "scenes/retry_dejavu.json",
+        "playMode": "once"
+      },
+      "position": { "x": 720, "y": 40 }
+    },
+    {
+      "id": "scene_03_intercom",
+      "type": "scene",
+      "title": "경비원 민호의 무전 연결",
+      "chapter": "2장",
+      "chapterId": "ch_02",
+      "sceneRef": "scenes/s04_intercom.json",
+      "nextNodeId": "branch_02_reset",
+      "effects": [
+        {
+          "variableId": "trust",
+          "op": "add",
+          "value": 10,
+          "applyPolicy": "once_per_run"
+        }
+      ],
+      "position": { "x": 720, "y": 240 }
+    },
+    {
+      "id": "branch_02_reset",
+      "type": "branch",
+      "title": "수동 리셋 시퀀스 선택",
+      "chapter": "2장",
+      "chapterId": "ch_02",
+      "prompt": "민호가 원격 잠금을 풀 준비를 마쳤다. 어떤 절차를 실행할까?",
+      "choices": [
+        {
+          "id": "c_force_drop",
+          "text": "표준 수동 리셋으로 1층까지 하강한다",
+          "targetNodeId": "cond_final_check"
+        },
+        {
+          "id": "c_override_code",
+          "text": "점검표의 13층 마스터 코드(0013)를 입력한다",
+          "targetNodeId": "end_true_midnight",
+          "conditions": [
+            {
+              "variableId": "clue",
+              "op": ">=",
+              "value": 10
+            }
+          ],
+          "whenLocked": "show_locked",
+          "lockedHint": "1장에서 점검표 단서를 먼저 확보해야 합니다 (단서 10 이상)"
+        }
+      ],
+      "position": { "x": 1060, "y": 240 }
+    },
+    {
+      "id": "cond_final_check",
+      "type": "condition",
+      "title": "신뢰도 기반 안전 하강 판정",
+      "chapter": "3장",
+      "chapterId": "ch_03",
+      "rules": [
+        {
+          "id": "r_safe_landing",
+          "label": "신뢰도 10 이상 → 1층 로비 안전 도착",
+          "conditions": [
+            {
+              "variableId": "trust",
+              "op": ">=",
+              "value": 10
+            }
+          ],
+          "targetNodeId": "end_normal_lobby"
+        }
+      ],
+      "defaultTargetNodeId": "end_trap_shaft",
+      "position": { "x": 1400, "y": 150 }
+    },
+    {
+      "id": "end_normal_lobby",
+      "type": "ending",
+      "endingType": "ending",
+      "endingCode": "END_01_LOBBY",
+      "title": "엔딩 1: 1층 로비로의 귀환",
+      "chapter": "3장",
+      "chapterId": "ch_03",
+      "sceneRef": "scenes/s05_end_lobby.json",
+      "position": { "x": 1760, "y": 150 }
+    },
+    {
+      "id": "end_true_midnight",
+      "type": "ending",
+      "endingType": "ending",
+      "endingCode": "END_02_TRUE_MIDNIGHT",
+      "title": "진엔딩: 자정의 13층 기록",
+      "chapter": "3장",
+      "chapterId": "ch_03",
+      "sceneRef": "scenes/s06_end_true.json",
+      "position": { "x": 1400, "y": 400 }
+    }
+  ]
+}

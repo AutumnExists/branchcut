@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "s03_trap_shaft",
+  "beats": [
+    {
+      "type": "vn",
+      "bg": "bg_elevator_dark",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "panic", "slot": "center" }
+      ],
+      "text": "틈이 조금 벌어졌어! 지금 빠져나가면— 잠깐, 와이어 소리가...!"
+    },
+    {
+      "type": "audio",
+      "sfx": "sfx_alarm_snap"
+    },
+    {
+      "type": "wait",
+      "durationMs": 450
+    },
+    {
+      "type": "cutscene",
+      "mode": "panel_sequence",
+      "transition": "flash",
+      "sfx": "sfx_alarm_snap",
+      "panels": [
+        {
+          "image": "cg_panel_flicker",
+          "layout": "top",
+          "caption": "1컷 — 비상등이 붉게 점멸하며 과부하 경보가 울린다."
+        },
+        {
+          "image": "cg_panel_door",
+          "layout": "bottom",
+          "caption": "2컷 — 억지로 벌린 문 틈 사이로 차가운 승강로 바람이 들이친다."
+        },
+        {
+          "image": "cg_panel_cable",
+          "layout": "left",
+          "caption": "3컷 — 보조 제동 와이어가 날카로운 금속음을 내며 흔들린다."
+        },
+        {
+          "image": "cg_panel_fall",
+          "layout": "right",
+          "caption": "4컷 — 발판이 기울어지며 암흑의 엘리베이터 샤프트로 추락한다!"
+        }
+      ]
+    },
+    {
+      "type": "vn",
+      "speaker": null,
+      "clearCharacters": true,
+      "text": "강제 개방은 치명적인 함정이었다. 직전 분기점으로 회귀해 다른 방법을 찾자."
+    }
+  ]
+}

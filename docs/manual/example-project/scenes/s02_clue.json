@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "s02_clue",
+  "beats": [
+    {
+      "type": "vn",
+      "bg": "bg_elevator_dark",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "default", "slot": "center" }
+      ],
+      "sfx": "sfx_chime",
+      "text": "아크릴 점검표 뒷면에 정비사가 적어 둔 메모가 붙어 있어!"
+    },
+    {
+      "type": "vn",
+      "speaker": null,
+      "text": "[메모] 13층 비상 잠금 해제 마스터 코드: 0013 — 수동 리셋 단계에서 입력 시 숨겨진 자정 로그가 열립니다."
+    },
+    {
+      "type": "vn",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "smile", "slot": "center" }
+      ],
+      "text": "좋아, 마스터 코드를 외워 뒀어. 다시 제어반 앞으로 돌아가자."
+    }
+  ]
+}

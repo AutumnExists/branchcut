@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+  <rect width="800" height="450" fill="#020617"/>
+  <rect x="0" y="0" width="290" height="450" fill="#1e293b" stroke="#64748b" stroke-width="4"/>
+  <rect x="510" y="0" width="290" height="450" fill="#1e293b" stroke="#64748b" stroke-width="4"/>
+  <rect x="290" y="0" width="220" height="450" fill="#050811"/>
+  <line x1="360" y1="0" x2="360" y2="450" stroke="#334155" stroke-width="6"/>
+  <line x1="440" y1="0" x2="440" y2="450" stroke="#334155" stroke-width="6"/>
+  <path d="M295 210 L330 225 L295 240 Z" fill="#f59e0b"/>
+  <path d="M505 210 L470 225 L505 240 Z" fill="#f59e0b"/>
+  <text x="400" y="405" fill="#94a3b8" font-family="monospace" font-size="22" font-weight="700" text-anchor="middle">SHAFT GAP OPEN</text>
+</svg>

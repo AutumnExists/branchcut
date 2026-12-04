@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="55%" stop-color="#172033"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <radialGradient id="redGlow" cx="50%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.55"/>
+      <stop offset="60%" stop-color="#991b1b" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="50%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#wall)"/>
+  <polygon points="0,0 240,85 240,595 0,720" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <polygon points="1280,0 1040,85 1040,595 1280,720" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+  <rect x="240" y="85" width="800" height="510" fill="#111827" stroke="#334155" stroke-width="3"/>
+  <rect x="330" y="135" width="305" height="460" fill="url(#metal)" stroke="#475569" stroke-width="2"/>
+  <rect x="645" y="135" width="305" height="460" fill="url(#metal)" stroke="#475569" stroke-width="2"/>
+  <line x1="640" y1="135" x2="640" y2="595" stroke="#020617" stroke-width="6"/>
+  <rect x="530" y="96" width="220" height="32" rx="6" fill="#020617" stroke="#ef4444" stroke-width="2"/>
+  <text x="640" y="118" fill="#f87171" font-family="monospace" font-size="20" font-weight="700" text-anchor="middle">13F · 00:00 STOP</text>
+  <rect x="975" y="255" width="52" height="190" rx="6" fill="#0f172a" stroke="#475569" stroke-width="2"/>
+  <circle cx="1001" cy="285" r="8" fill="#ef4444"/>
+  <circle cx="1001" cy="316" r="7" fill="#334155" stroke="#64748b"/>
+  <circle cx="1001" cy="346" r="7" fill="#334155" stroke="#64748b"/>
+  <rect x="986" y="382" width="30" height="44" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+  <rect x="260" y="265" width="52" height="72" rx="4" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/>
+  <line x1="268" y1="283" x2="304" y2="283" stroke="#64748b" stroke-width="2"/>
+  <line x1="268" y1="297" x2="298" y2="297" stroke="#64748b" stroke-width="2"/>
+  <line x1="268" y1="311" x2="302" y2="311" stroke="#38bdf8" stroke-width="2"/>
+  <polygon points="0,720 240,595 1040,595 1280,720" fill="#080c14"/>
+  <rect width="1280" height="720" fill="url(#redGlow)"/>
+  <rect x="520" y="18" width="240" height="14" rx="7" fill="#ef4444" opacity="0.9"/>
+</svg>

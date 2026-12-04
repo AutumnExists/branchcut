@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "0.2.0",
+  "id": "s04_intercom",
+  "beats": [
+    {
+      "type": "vn",
+      "bg": "bg_elevator_dark",
+      "speaker": "민호",
+      "speakerCharacterId": "minho",
+      "characters": [
+        { "id": "yujin", "expression": "default", "slot": "left" },
+        { "id": "minho", "expression": "default", "slot": "right" }
+      ],
+      "sfx": "sfx_chime",
+      "text": "치직— 여기는 1층 방재실 민호입니다. 13층 승강기 안에 계신 분, 다친 곳 없으십니까?"
+    },
+    {
+      "type": "vn",
+      "speaker": "유진",
+      "speakerCharacterId": "yujin",
+      "characters": [
+        { "id": "yujin", "expression": "smile", "slot": "left" },
+        { "id": "minho", "expression": "default", "slot": "right" }
+      ],
+      "text": "무사합니다! 비상등만 켜져 있고 제어반은 응답이 없어요."
+    },
+    {
+      "type": "vn",
+      "speaker": "민호",
+      "speakerCharacterId": "minho",
+      "characters": [
+        { "id": "yujin", "expression": "default", "slot": "left" },
+        { "id": "minho", "expression": "default", "slot": "right" }
+      ],
+      "text": "좋습니다, 침착하게 협조해 주셔서 감사합니다. 방재실에서 수동 리셋 권한을 열어 드릴 테니 안내에 따라 입력해 주세요."
+    }
+  ]
+}
