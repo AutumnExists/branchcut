@@ -39,6 +39,15 @@ body,
 .ch-badges span { font-size: 10px; background: #334155; padding: 2px 5px; border-radius: 4px; }
 .ch-manual-handle { background: #a855f7 !important; }
 .ch-auto-handle { background: #10b981 !important; }
+.ch-manual-handle.react-flow__handle-left, .ch-manual-handle.react-flow__handle-right { top: 35%; }
+.ch-handle-auto-in, .ch-handle-auto-out { top: 72% !important; }
+.ch-overview dl { display: grid; gap: 8px; margin: 16px 0; }
+.ch-overview dl div { display: flex; justify-content: space-between; padding: 8px 10px; background: #1e293b; border-radius: 6px; }
+.ch-overview dt { color: #cbd5e1; }
+.ch-overview dd { margin: 0; font-weight: 700; color: #f8fafc; }
+.ch-overview p { color: #94a3b8; line-height: 1.6; font-size: 13px; }
+.ch-tabs select, .ed-lib-body textarea, .ed-lib-body input:not([type="checkbox"]):not([type="color"]), .ed-lib-body select { background: #0f172a; color: #e2e8f0; border: 1px solid #475569; border-radius: 5px; }
+.ch-tabs select { padding: 7px 10px; margin-left: auto; }
 .ch-inspector { width: 280px; overflow: auto; padding: 14px; background: #111827; border-left: 1px solid #334155; }
 .ch-inspector label { display: block; margin: 12px 0; }
 .ch-inspector input, .ch-inspector textarea { display: block; width: 100%; margin-top: 5px; background: #0f172a; color: #fff; border: 1px solid #475569; border-radius: 5px; padding: 7px; }

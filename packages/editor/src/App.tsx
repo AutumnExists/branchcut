@@ -758,6 +758,7 @@ export const App: React.FC = () => {
     <div className="ed-root">
       <nav className="ch-tabs"><button onClick={() => { setActiveTab("chapters"); setCurrentChapterId(null); }}>{english ? "Chapters" : "챕터 설정"}</button><button onClick={() => { setActiveTab("game"); setCurrentChapterId(null); }}>{english ? "Game Flow" : "게임 구성"}</button><button onClick={() => setActiveTab("characters")}>{english ? "Characters" : "등장 인물"}</button><button onClick={() => setActiveTab("assets")}>{english ? "Cutscene Assets" : "컷신 에셋"}</button><select aria-label="Language" value={english ? "en-US" : "ko-KR"} onChange={(e) => commit((prev) => ({ ...prev, project: { ...prev.project, locale: e.target.value } }))}><option value="ko-KR">한국어</option><option value="en-US">English</option></select></nav>
       <Toolbar
+        showNodeTools={activeTab === "game"}
         english={english}
         projectTitle={bundle.project.title}
         sourceLabel={sourceLabel}

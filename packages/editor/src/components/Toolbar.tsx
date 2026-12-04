@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 export interface ToolbarProps {
+  showNodeTools: boolean;
   english?: boolean;
   projectTitle: string;
   sourceLabel: string;
@@ -54,6 +55,7 @@ export interface ToolbarProps {
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
+  showNodeTools,
   english = false,
   projectTitle,
   sourceLabel,
@@ -166,7 +168,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       </div>
 
       <div className="ed-toolbar-group">
-        <button
+        {showNodeTools && <><button
           type="button"
           className="ed-btn ed-btn-assets"
           onClick={onOpenAssetLibrary}
@@ -200,6 +202,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         <button type="button" className="ed-btn" onClick={onAutoLayout} title="순서도 자동 정렬">
           <LayoutGrid size={14} /> {english ? "Arrange" : "정렬"}
         </button>
+      </>}
       </div>
 
       <div className="ed-toolbar-group ed-toolbar-right">

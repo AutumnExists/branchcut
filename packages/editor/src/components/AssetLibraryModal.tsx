@@ -725,23 +725,23 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                 : (english ? "Browser storage (IndexedDB Blob cache)" : "브라우저 모드 (IndexedDB Blob 캐시)")}
             </span>
           </div>
-          <button type="button" className="ed-icon-mini" onClick={onClose} aria-label={english ? "Close" : "닫기"}>
+          {!embedded && <button type="button" className="ed-icon-mini" onClick={onClose} aria-label={english ? "Close" : "닫기"}>
             <X size={16} />
-          </button>
+          </button>}
         </header>
 
         {/* Tab & Filter Bar */}
         <div className="ed-lib-bar">
           <div className="ed-lib-tabs">
-            <button type="button" className={`ed-lib-tab ${tab === "all" ? "ed-lib-tab-active" : ""}`} onClick={() => setTab("all")}>{english ? "All" : "전체"} ({Object.keys(bundle.project.assets.backgrounds).length + Object.keys(bundle.project.assets.cutscenes).length + Object.keys(bundle.project.assets.audio).length})</button>
-            <button
+            {(!embedded || initialTab !== "characters") && <button type="button" className={`ed-lib-tab ${tab === "all" ? "ed-lib-tab-active" : ""}`} onClick={() => setTab("all")}>{english ? "All" : "전체"} ({Object.keys(bundle.project.assets.backgrounds).length + Object.keys(bundle.project.assets.cutscenes).length + Object.keys(bundle.project.assets.audio).length})</button>}
+            {(!embedded || initialTab === "characters") && <button
               type="button"
               className={`ed-lib-tab ${tab === "characters" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("characters")}
             >
               <Users size={14} /> {english ? "Characters" : "캐릭터"} ({charIds.length})
-            </button>
-            <button
+            </button>}
+            {(!embedded || initialTab !== "characters") && <><button
               type="button"
               className={`ed-lib-tab ${tab === "backgrounds" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("backgrounds")}
@@ -762,13 +762,13 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
             >
               <Music size={14} /> {english ? "Audio" : "오디오"} ({Object.keys(bundle.project.assets.audio).length})
             </button>
-            <button
+            {!embedded && <button
               type="button"
               className={`ed-lib-tab ${tab === "variables" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("variables")}
             >
               <SlidersHorizontal size={14} /> {english ? "Variables" : "파라미터"} ({varIds.length})
-            </button>
+            </button>}</>}
           </div>
 
           <div className="ed-lib-filters">
