@@ -49,6 +49,10 @@ body,
 .ed-lib-embedded .ed-lib-modal { width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important; border-radius: 0 !important; }
 .ed-node-external { opacity: .8; border: 2px dashed #67e8f9 !important; filter: grayscale(.5); }
 .ed-node-inbound { display: inline-block; color: #67e8f9; font-size: 10px; margin: 3px 0; }
+.ch-external-tool { position: absolute; z-index: 6; top: 8px; right: 8px; }
+.ch-external-form { width: 300px; margin-top: 6px; padding: 12px; border: 1px solid #475569; border-radius: 7px; background: #111827; box-shadow: 0 8px 20px #0008; }
+.ch-external-form label, .ch-external-form select { display: block; width: 100%; margin-bottom: 9px; }
+.ch-external-form select { margin-top: 4px; padding: 6px; color: #e2e8f0; background: #0f172a; border: 1px solid #475569; }
 
 /* Toolbar */
 .ed-toolbar {

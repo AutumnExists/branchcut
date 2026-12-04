@@ -204,78 +204,30 @@ export function createStarterBundle(id: string, title: string): StoryBundle {
       id,
       title: title.trim() || id,
       locale: "ko-KR",
-      rewind: {
-        allowGameOverRetry: true,
-        unlockFlowchartOnFirstEnding: true
-      },
-      assets: {
-        backgrounds: {},
-        characters: {},
-        cutscenes: {},
-        audio: {}
-      },
+      rewind: { allowGameOverRetry: true, unlockFlowchartOnFirstEnding: true },
+      assets: { backgrounds: {}, characters: {}, cutscenes: {}, audio: {} },
       variables: {}
     },
     graph: {
       schemaVersion: "0.2.0",
-      startNodeId: "intro",
+      startNodeId: "scene_01",
       chapters: [{ id: "ch_01", title: "1장: 프롤로그", summary: "이 챕터의 이야기를 요약해 보세요.", color: "#38bdf8", position: { x: 80, y: 140 } }],
       chapterEdges: [],
-      nodes: [
-        {
-          id: "intro",
-          type: "scene",
-          title: "프롤로그",
-          chapter: "CH1",
-          sceneRef: "scenes/intro.json",
-          nextNodeId: "choice_1",
-          position: { x: 80, y: 140 }
-        },
-        {
-          id: "choice_1",
-          type: "branch",
-          title: "첫 번째 선택",
-          chapter: "CH1",
-          prompt: "어디로 나아갈까?",
-          choices: [
-            { id: "c_end", text: "이야기를 마친다", targetNodeId: "end_01" }
-          ],
-          position: { x: 380, y: 140 }
-        },
-        {
-          id: "end_01",
-          type: "ending",
-          endingType: "ending",
-          endingCode: "END_01",
-          title: "엔딩 1 · 새로운 시작",
-          chapter: "CH1",
-          sceneRef: "scenes/end_01.json",
-          position: { x: 700, y: 140 }
-        }
-      ]
+      nodes: [{
+        id: "scene_01",
+        type: "scene",
+        title: "프롤로그",
+        chapterId: "ch_01",
+        sceneRef: "scenes/scene_01.json",
+        nextNodeId: "__unlinked__",
+        position: { x: 80, y: 140 }
+      }]
     },
     scenes: {
-      "scenes/intro.json": {
+      "scenes/scene_01.json": {
         schemaVersion: "0.2.0",
-        id: "intro",
-        beats: [
-          {
-            type: "vn",
-            speaker: null,
-            text: `${title.trim() || id} — 새 프로젝트가 생성되었습니다. 우측 인스펙터에서 대사와 에셋을 편집해 보세요.`
-          }
-        ]
-      },
-      "scenes/end_01.json": {
-        schemaVersion: "0.2.0",
-        id: "end_01",
-        beats: [
-          {
-            type: "vn",
-            speaker: null,
-            text: "첫 번째 엔딩에 도달했습니다."
-          }
-        ]
+        id: "scene_01",
+        beats: [{ type: "vn", speaker: null, text: "첫 장면의 대사를 입력하세요." }]
       }
     }
   });

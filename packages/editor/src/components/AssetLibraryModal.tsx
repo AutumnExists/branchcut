@@ -47,6 +47,7 @@ import {
 import { LARGE_ASSET_BYTES } from "../assetBlobStore.js";
 
 export type AssetLibraryTab =
+  | "all"
   | "characters"
   | "backgrounds"
   | "cutscenes"
@@ -113,6 +114,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   embedded = false
 }) => {
   const [tab, setTab] = useState<AssetLibraryTab>(initialTab);
+  const english = bundle.project.locale.toLowerCase().startsWith("en");
   const [search, setSearch] = useState("");
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [bgTagFilter, setBgTagFilter] = useState("ALL");
@@ -581,7 +583,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     if (unusedOnly && !unusedReport.characters.has(id)) return false;
     if (!q) return true;
     const c = bundle.project.assets.characters[id]!;
-    return id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q);
+    return id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || (c.description ?? "").toLowerCase().includes(q) || (c.role ?? "").toLowerCase().includes(q);
   });
 
   const filteredBgIds = Object.keys(bundle.project.assets.backgrounds).filter((id) => {
@@ -594,6 +596,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     return (
       id.toLowerCase().includes(q) ||
       getImageAssetLabel(id, entry).toLowerCase().includes(q) ||
+      (typeof entry === "string" ? "" : entry.description ?? "").toLowerCase().includes(q) ||
       getImageAssetTags(entry).some((t) => t.toLowerCase().includes(q))
     );
   });
@@ -604,7 +607,8 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     if (!q) return true;
     return (
       id.toLowerCase().includes(q) ||
-      getImageAssetLabel(id, entry).toLowerCase().includes(q)
+      getImageAssetLabel(id, entry).toLowerCase().includes(q) ||
+      (typeof entry === "string" ? "" : entry.description ?? "").toLowerCase().includes(q)
     );
   });
 
@@ -614,7 +618,8 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     if (!q) return true;
     return (
       id.toLowerCase().includes(q) ||
-      getAudioAssetLabel(id, entry).toLowerCase().includes(q)
+      getAudioAssetLabel(id, entry).toLowerCase().includes(q) ||
+      (typeof entry === "string" ? "" : entry.description ?? "").toLowerCase().includes(q)
     );
   });
 
@@ -634,7 +639,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     const usages = findAssetUsages(bundle, target);
     const distinctNodes = getDistinctUsageNodes(usages);
     if (distinctNodes.length === 0) {
-      return <span className="ed-usage-pill ed-usage-unused">미사용</span>;
+      return <span className="ed-usage-pill ed-usage-unused">{english ? "Unused" : "미사용"}</span>;
     }
     return (
       <button
@@ -646,7 +651,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
           onClose();
         }}
       >
-        {distinctNodes.length}개 노드 사용 중
+        {english ? `Used in ${distinctNodes.length} node(s)` : `${distinctNodes.length}개 노드 사용 중`}
       </button>
     );
   };
@@ -685,20 +690,42 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     });
   };
 
+  const updateAssetMemo = (kind: "background" | "cutscene" | "audio", id: string, description: string) => {
+    onUpdateBundle((prev) => {
+      const assets = prev.project.assets;
+      if (kind === "background") {
+        const entry = assets.backgrounds[id]; if (!entry) return prev;
+        return { ...prev, project: { ...prev.project, assets: { ...assets, backgrounds: { ...assets.backgrounds, [id]: typeof entry === "string" ? { path: entry, description } : { ...entry, description } } } } };
+      }
+      if (kind === "cutscene") {
+        const entry = assets.cutscenes[id]; if (!entry) return prev;
+        return { ...prev, project: { ...prev.project, assets: { ...assets, cutscenes: { ...assets.cutscenes, [id]: typeof entry === "string" ? { path: entry, description } : { ...entry, description } } } } };
+      }
+      const entry = assets.audio[id]; if (!entry) return prev;
+      return { ...prev, project: { ...prev.project, assets: { ...assets, audio: { ...assets.audio, [id]: typeof entry === "string" ? { src: [entry], description } : { ...entry, description } } } } };
+    });
+  };
+
+  const allAssets = [
+    ...filteredBgIds.map((id) => { const entry = bundle.project.assets.backgrounds[id]!; return { kind: "background" as const, id, label: getImageAssetLabel(id, entry), path: getImageAssetPath(entry), description: typeof entry === "string" ? "" : entry.description ?? "" }; }),
+    ...(bgTagFilter === "ALL" ? filteredCgIds : []).map((id) => { const entry = bundle.project.assets.cutscenes[id]!; return { kind: "cutscene" as const, id, label: getImageAssetLabel(id, entry), path: getImageAssetPath(entry), description: typeof entry === "string" ? "" : entry.description ?? "" }; }),
+    ...(bgTagFilter === "ALL" ? filteredAudioIds : []).map((id) => { const entry = bundle.project.assets.audio[id]!; return { kind: "audio" as const, id, label: getAudioAssetLabel(id, entry), path: getAudioAssetSources(entry)[0], description: typeof entry === "string" ? "" : entry.description ?? "" }; })
+  ];
+
   return (
-    <div className={`ed-modal-backdrop ${embedded ? "ed-lib-embedded" : ""}`} role="dialog" aria-label="통합 에셋 라이브러리">
+    <div className={`ed-modal-backdrop ${embedded ? "ed-lib-embedded" : ""}`} role="dialog" aria-label={english ? "Asset Library" : "통합 에셋 라이브러리"}>
       <div className="ed-lib-modal">
         {/* Header */}
         <header className="ed-lib-header">
           <div className="ed-lib-title-group">
-            <h2>에셋·캐릭터 라이브러리</h2>
+            <h2>{english ? "Asset and Character Library" : "에셋·캐릭터 라이브러리"}</h2>
             <span className="ed-lib-storage-badge">
               {hasLocalDir
-                ? "로컬 폴더 모드 (assets/ 자동 복사)"
-                : "브라우저 모드 (IndexedDB Blob 캐시)"}
+                ? (english ? "Local folder (assets/ copied automatically)" : "로컬 폴더 모드 (assets/ 자동 복사)")
+                : (english ? "Browser storage (IndexedDB Blob cache)" : "브라우저 모드 (IndexedDB Blob 캐시)")}
             </span>
           </div>
-          <button type="button" className="ed-icon-mini" onClick={onClose} aria-label="닫기">
+          <button type="button" className="ed-icon-mini" onClick={onClose} aria-label={english ? "Close" : "닫기"}>
             <X size={16} />
           </button>
         </header>
@@ -706,40 +733,41 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
         {/* Tab & Filter Bar */}
         <div className="ed-lib-bar">
           <div className="ed-lib-tabs">
+            <button type="button" className={`ed-lib-tab ${tab === "all" ? "ed-lib-tab-active" : ""}`} onClick={() => setTab("all")}>{english ? "All" : "전체"} ({Object.keys(bundle.project.assets.backgrounds).length + Object.keys(bundle.project.assets.cutscenes).length + Object.keys(bundle.project.assets.audio).length})</button>
             <button
               type="button"
               className={`ed-lib-tab ${tab === "characters" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("characters")}
             >
-              <Users size={14} /> 캐릭터 ({charIds.length})
+              <Users size={14} /> {english ? "Characters" : "캐릭터"} ({charIds.length})
             </button>
             <button
               type="button"
               className={`ed-lib-tab ${tab === "backgrounds" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("backgrounds")}
             >
-              <ImageIcon size={14} /> 배경 ({Object.keys(bundle.project.assets.backgrounds).length})
+              <ImageIcon size={14} /> {english ? "Backgrounds" : "배경"} ({Object.keys(bundle.project.assets.backgrounds).length})
             </button>
             <button
               type="button"
               className={`ed-lib-tab ${tab === "cutscenes" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("cutscenes")}
             >
-              <Film size={14} /> 컷신 CG ({Object.keys(bundle.project.assets.cutscenes).length})
+              <Film size={14} /> {english ? "Cutscene CG" : "컷신 CG"} ({Object.keys(bundle.project.assets.cutscenes).length})
             </button>
             <button
               type="button"
               className={`ed-lib-tab ${tab === "audio" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("audio")}
             >
-              <Music size={14} /> 오디오 ({Object.keys(bundle.project.assets.audio).length})
+              <Music size={14} /> {english ? "Audio" : "오디오"} ({Object.keys(bundle.project.assets.audio).length})
             </button>
             <button
               type="button"
               className={`ed-lib-tab ${tab === "variables" ? "ed-lib-tab-active" : ""}`}
               onClick={() => setTab("variables")}
             >
-              <SlidersHorizontal size={14} /> 파라미터 ({varIds.length})
+              <SlidersHorizontal size={14} /> {english ? "Variables" : "파라미터"} ({varIds.length})
             </button>
           </div>
 
@@ -749,7 +777,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
               <input
                 type="text"
                 value={search}
-                placeholder="ID, 라벨, 태그 검색..."
+                placeholder={english ? "Search ID, label, tags, memo..." : "ID, 라벨, 태그, 메모 검색..."}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
@@ -759,13 +787,14 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                 checked={unusedOnly}
                 onChange={(e) => setUnusedOnly(e.target.checked)}
               />
-              <span>미사용만 보기</span>
+              <span>{english ? "Unused only" : "미사용만 보기"}</span>
             </label>
           </div>
         </div>
 
         {/* Body */}
         <div className="ed-lib-body">
+          {tab === "all" && <div className="ed-asset-grid-page"><div className="ed-asset-page-bar"><div className="ed-vpicker-tags"><button className={`ed-tag-pill ${bgTagFilter === "ALL" ? "ed-tag-active" : ""}`} onClick={() => setBgTagFilter("ALL")}>{english ? "All tags" : "모든 태그"}</button>{bgAllTags.map((tag) => <button key={tag} className={`ed-tag-pill ${bgTagFilter === tag ? "ed-tag-active" : ""}`} onClick={() => setBgTagFilter(tag)}>{tag}</button>)}</div><button className="ed-btn" onClick={() => setTab("backgrounds")}>{english ? "+ Register Asset" : "+ 새 에셋 등록"}</button></div><div className="ed-asset-cards-grid">{allAssets.map((asset) => <div key={`${asset.kind}:${asset.id}`} className="ed-asset-card"><div className="ed-asset-card-media">{asset.kind === "audio" ? <button className="ed-btn" onClick={() => toggleAudioPreview(asset.id)}>{playingAudioId === asset.id ? (english ? "Stop" : "정지") : (english ? "▶ Preview" : "▶ 미리듣기")}</button> : <img src={resolveAssetUrl(asset.path ?? "")} alt={asset.label} />}</div><div className="ed-asset-card-body"><strong>{asset.kind === "background" ? (english ? "Background" : "배경") : asset.kind === "cutscene" ? (english ? "Cutscene CG" : "컷신 CG") : (english ? "Audio" : "오디오")} · {asset.label}</strong><code className="ed-asset-card-id">{asset.id}</code><textarea placeholder={english ? "Usage / direction memo" : "용도 / 연출 메모"} value={asset.description} onChange={(e) => updateAssetMemo(asset.kind, asset.id, e.target.value)} />{renderUsagePill({ kind: asset.kind, id: asset.id })}<button className="ed-btn ed-btn-xs" onClick={() => setTab(asset.kind === "background" ? "backgrounds" : asset.kind === "cutscene" ? "cutscenes" : "audio")}>{english ? "Edit details" : "상세 편집"}</button></div></div>)}</div></div>}
           {/* TAB 1: CHARACTERS */}
           {tab === "characters" && (
             <div className="ed-char-split">

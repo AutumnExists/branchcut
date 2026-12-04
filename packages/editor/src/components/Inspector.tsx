@@ -775,7 +775,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
   if (readOnly && selectedNode) {
     const chapter = bundle.graph.chapters?.find((ch) => ch.id === selectedNode.chapterId);
-    return <aside className="ed-inspector"><h3>외부 챕터 · 읽기 전용</h3><strong>{selectedNode.title}</strong><p>{chapter?.title}</p><button className="ed-btn" onClick={() => selectedNode.chapterId && onNavigateChapter?.(selectedNode.chapterId)}>{chapter?.title} 디테일로 이동</button></aside>;
+    return <aside className="ed-inspector"><h3>{bundle.project.locale.toLowerCase().startsWith("en") ? "External chapter · read only" : "외부 챕터 · 읽기 전용"}</h3><strong>{selectedNode.title}</strong><p>{chapter?.title}</p><button className="ed-btn" onClick={() => selectedNode.chapterId && onNavigateChapter?.(selectedNode.chapterId)}>{bundle.project.locale.toLowerCase().startsWith("en") ? `Open ${chapter?.title} detail` : `${chapter?.title} 디테일로 이동`}</button></aside>;
   }
 
   const renderTargetOptions = () => (bundle.graph.chapters ?? []).map((chapter) => (
@@ -786,7 +786,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
   return (
     <aside className="ed-inspector">
-      {selectedNode.chapterId && bundle.graph.nodes.some((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)) && <div className="ed-insp-section"><h3>다른 챕터에서 진입</h3>{bundle.graph.nodes.filter((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)).map((source) => <button key={source.id} className="ed-btn ch-link" onClick={() => source.chapterId && onNavigateNode?.(source.chapterId, source.id)}>{bundle.graph.chapters?.find((ch) => ch.id === source.chapterId)?.title}: {source.title}</button>)}</div>}
+      {selectedNode.chapterId && bundle.graph.nodes.some((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)) && <div className="ed-insp-section"><h3>{bundle.project.locale.toLowerCase().startsWith("en") ? "Incoming from another chapter" : "다른 챕터에서 진입"}</h3>{bundle.graph.nodes.filter((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)).map((source) => <button key={source.id} className="ed-btn ch-link" onClick={() => source.chapterId && onNavigateNode?.(source.chapterId, source.id)}>{bundle.graph.chapters?.find((ch) => ch.id === source.chapterId)?.title}: {source.title}</button>)}</div>}
       {/* Node Header */}
       <div className="ed-insp-section">
         <div className="ed-insp-top-row">

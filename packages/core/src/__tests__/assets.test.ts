@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   findAssetUsages,
   findUnusedAssets,
+  migrateBundle,
   matchExpressionPresetFromFilename,
   removeAssetSafe,
   renameAssetId,
@@ -206,5 +207,17 @@ describe("@branchcut/core asset registry & referential integrity", () => {
       key: "glare",
       matchedPreset: false
     });
+  });
+
+  it("keeps planning metadata while renaming a referenced asset", () => {
+    const bundle = makeBundle();
+    bundle.project.assets.backgrounds.bg_hall = { path: "assets/bg/hall.svg", label: "Hall", description: "Opening backdrop" };
+    bundle.project.assets.characters.mina = { ...bundle.project.assets.characters.mina!, role: "Lead", description: "Night shift engineer" };
+    const migrated = migrateBundle(bundle);
+    const renamed = renameAssetId(migrated, { kind: "background", id: "bg_hall" }, "bg_opening");
+    expect(renamed.renamed).toBe(true);
+    expect(renamed.bundle.project.assets.backgrounds.bg_opening).toMatchObject({ description: "Opening backdrop" });
+    expect(renamed.bundle.project.assets.characters.mina).toMatchObject({ role: "Lead", description: "Night shift engineer" });
+    expect(validateBundle(renamed.bundle).errors).toEqual([]);
   });
 });

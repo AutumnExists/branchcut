@@ -19,7 +19,7 @@ export function migrateChaptersIfNeeded(bundle: StoryBundle): StoryBundle {
     ...tags.map((tag, index) => ({ id: `ch_tag_${index + 1}`, title: tag, position: { x: (index + (needsDefault ? 1 : 0)) * 340, y: 100 } }))
   ];
   const byTag = new Map(tags.map((tag, index) => [tag, `ch_tag_${index + 1}`]));
-  return {
+  const migrated: StoryBundle = {
     ...bundle,
     graph: {
       ...bundle.graph,
@@ -31,6 +31,7 @@ export function migrateChaptersIfNeeded(bundle: StoryBundle): StoryBundle {
       }))
     }
   };
+  return { ...migrated, graph: { ...migrated.graph, chapters: layoutChapters(migrated) } };
 }
 
 export interface ChapterConnection {
@@ -54,4 +55,58 @@ export function deriveChapterConnections(bundle: StoryBundle): ChapterConnection
     }
   }
   return [...pairs.values()];
+}
+
+/** Lay out chapter cards by reachable story flow, with stable rows for cycles and branches. */
+export function layoutChapters(bundle: StoryBundle): Chapter[] {
+  const chapters = bundle.graph.chapters ?? [];
+  const ids = new Set(chapters.map((chapter) => chapter.id));
+  const links = deriveChapterConnections(bundle).map((link) => [link.sourceChapterId, link.targetChapterId] as const);
+  for (const edge of bundle.graph.chapterEdges ?? []) links.push([edge.sourceChapterId, edge.targetChapterId]);
+  const adjacency = new Map(chapters.map((chapter) => [chapter.id, [] as string[]]));
+  for (const [source, target] of links) if (ids.has(source) && ids.has(target)) adjacency.get(source)!.push(target);
+  let nextIndex = 0;
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const groups: string[][] = [];
+  const visit = (id: string) => {
+    index.set(id, nextIndex);
+    low.set(id, nextIndex++);
+    stack.push(id);
+    onStack.add(id);
+    for (const target of adjacency.get(id) ?? []) {
+      if (!index.has(target)) { visit(target); low.set(id, Math.min(low.get(id)!, low.get(target)!)); }
+      else if (onStack.has(target)) low.set(id, Math.min(low.get(id)!, index.get(target)!));
+    }
+    if (low.get(id) === index.get(id)) {
+      const group: string[] = [];
+      while (stack.length) { const item = stack.pop()!; onStack.delete(item); group.push(item); if (item === id) break; }
+      groups.push(group);
+    }
+  };
+  for (const chapter of chapters) if (!index.has(chapter.id)) visit(chapter.id);
+  const groupOf = new Map(groups.flatMap((group, groupIndex) => group.map((id) => [id, groupIndex] as const)));
+  const incoming = new Map(groups.map((_, groupIndex) => [groupIndex, new Set<number>()]));
+  for (const [source, target] of links) {
+    const from = groupOf.get(source), to = groupOf.get(target);
+    if (from !== undefined && to !== undefined && from !== to) incoming.get(to)!.add(from);
+  }
+  const depth = new Map<number, number>();
+  const getDepth = (groupIndex: number): number => {
+    const cached = depth.get(groupIndex);
+    if (cached !== undefined) return cached;
+    const parents = [...incoming.get(groupIndex)!];
+    const value = parents.length ? Math.max(...parents.map((parent) => getDepth(parent) + 1)) : 0;
+    depth.set(groupIndex, value);
+    return value;
+  };
+  const rows = new Map<number, number>();
+  return chapters.map((chapter) => {
+    const column = getDepth(groupOf.get(chapter.id)!);
+    const row = rows.get(column) ?? 0;
+    rows.set(column, row + 1);
+    return { ...chapter, position: { x: column * 340, y: row * 240 } };
+  });
 }

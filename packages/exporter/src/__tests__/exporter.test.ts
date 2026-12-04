@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { unzipSync } from "fflate";
+import { validateBundle } from "@branchcut/core";
 import {
   createNewProjectInWorkspace,
   exportProject,
@@ -29,6 +30,11 @@ describe("@branchcut/exporter", () => {
         "mini-game",
         "테스트 미니 게임"
       );
+      expect(created.bundle.graph.chapters?.map((chapter) => chapter.id)).toEqual(["ch_01"]);
+      expect(created.bundle.graph.nodes.map((node) => node.id)).toEqual(["scene_01"]);
+      expect(created.bundle.graph.nodes[0]?.chapterId).toBe("ch_01");
+      expect(validateBundle(created.bundle).errors.map((issue) => issue.code)).toContain("BROKEN_NODE_REF");
+      expect(() => exportProject({ target: "web", projectDir: created.dirPath, outputDir: path.join(exportsRoot, "incomplete", "web") })).toThrow(/Export blocked/);
 
       // 2. Add 1 used background + 1 unused background + 1 unreferenced stray file on disk + 1 orphan scene
       saveAssetFileToProjectDir(
@@ -48,11 +54,14 @@ describe("@branchcut/exporter", () => {
       );
 
       const updated = structuredClone(created.bundle);
+      updated.graph.nodes.push({ id: "end_01", type: "ending", title: "Ending", chapterId: "ch_01", endingType: "ending", endingCode: "END_01", sceneRef: "scenes/end_01.json" });
+      updated.graph.nodes[0] = { ...updated.graph.nodes[0]!, nextNodeId: "end_01" };
+      updated.scenes["scenes/end_01.json"] = { schemaVersion: "0.2.0", id: "end_01", beats: [{ type: "vn", speaker: null, text: "End" }] };
       updated.project.assets.backgrounds = {
         bg_used: { path: "assets/bg/used_room.svg", label: "사용 배경" },
         bg_unused: { path: "assets/bg/unused_room.svg", label: "미사용 배경" }
       };
-      updated.scenes["scenes/intro.json"]!.beats = [
+      updated.scenes["scenes/scene_01.json"]!.beats = [
         { type: "vn", bg: "bg_used", speaker: null, text: "사용된 배경만 내보내기!" }
       ];
       updated.scenes["scenes/orphan_draft.json"] = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveChapterConnections, migrateBundle } from "../index.js";
+import { deriveChapterConnections, layoutChapters, migrateBundle } from "../index.js";
 
 describe("chapter migration and connections", () => {
   const legacy = {
@@ -20,5 +20,17 @@ describe("chapter migration and connections", () => {
     const migrated = migrateBundle(legacy);
     migrated.graph.chapterEdges = [{ id: "plan", sourceChapterId: "ch_tag_1", targetChapterId: "ch_tag_2" }];
     expect(deriveChapterConnections(migrated)).toEqual([{ sourceChapterId: "ch_tag_1", targetChapterId: "ch_tag_2", links: [{ sourceNodeId: "a", targetNodeId: "b" }] }]);
+  });
+  it("places flow left to right without overlapping cards", () => {
+    const migrated = migrateBundle(legacy);
+    const positions = layoutChapters(migrated).map((chapter) => chapter.position);
+    expect(positions[1]!.x).toBeGreaterThan(positions[0]!.x);
+    expect(new Set(positions.map(({ x, y }) => `${x},${y}`)).size).toBe(positions.length);
+  });
+  it("keeps distinct coordinates when chapters form a loop", () => {
+    const migrated = migrateBundle(legacy);
+    migrated.graph.nodes[1] = { id: "b", type: "scene", title: "B", chapterId: "ch_tag_2", sceneRef: "scenes/b.json", nextNodeId: "a" };
+    const positions = layoutChapters(migrated).map((chapter) => chapter.position);
+    expect(new Set(positions.map(({ x, y }) => `${x},${y}`)).size).toBe(positions.length);
   });
 });

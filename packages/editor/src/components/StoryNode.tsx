@@ -24,10 +24,11 @@ export interface StoryNodeData extends Record<string, unknown> {
   chapterColor?: string;
   external?: boolean;
   inbound?: string[];
+  english?: boolean;
 }
 
 export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
-  const { node, isStart, beatCount, errorCount, warningCount, chapterTitle, chapterColor, external, inbound } =
+  const { node, isStart, beatCount, errorCount, warningCount, chapterTitle, chapterColor, external, inbound, english } =
     data as StoryNodeData;
 
   const variant =
@@ -73,7 +74,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
             : "ENDING"}
         </span>
         {chapterTitle && <span className="ed-node-chapter" style={{ color: chapterColor }}>{chapterTitle}</span>}
-        {external && <span className="ed-node-chapter">외부 챕터 · 읽기 전용</span>}
+        {external && <span className="ed-node-chapter">{english ? "External chapter · read only" : "외부 챕터 · 읽기 전용"}</span>}
         {effectCount > 0 && (
           <span className="ed-node-effect-pill" title={`파라미터 연산 ${effectCount}개`}>
             <Zap size={9} /> {effectCount}
@@ -97,7 +98,7 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
       </div>
 
       <div className="ed-node-body">
-        {!external && inbound && inbound.length > 0 && <div className="ed-node-inbound">← {inbound[0]}{inbound.length > 1 ? ` 외 ${inbound.length - 1}곳` : ""}에서 진입</div>}
+        {!external && inbound && inbound.length > 0 && <div className="ed-node-inbound">← {english ? `From ${inbound[0]}${inbound.length > 1 ? ` + ${inbound.length - 1} more` : ""}` : `${inbound[0]}${inbound.length > 1 ? ` 외 ${inbound.length - 1}곳` : ""}에서 진입`}</div>}
         <div className="ed-node-title">{node.title}</div>
         <div className="ed-node-meta">
           <span className="ed-node-id">{node.id}</span>

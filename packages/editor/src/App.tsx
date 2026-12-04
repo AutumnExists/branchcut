@@ -107,6 +107,9 @@ export const App: React.FC = () => {
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"chapters" | "game" | "characters" | "assets">("chapters");
   const [currentChapterId, setCurrentChapterId] = useState<string | null>(null);
+  const [externalLinkOpen, setExternalLinkOpen] = useState(false);
+  const [externalSource, setExternalSource] = useState("");
+  const [externalTarget, setExternalTarget] = useState("");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
     initialBundle.graph.startNodeId
   );
@@ -124,6 +127,7 @@ export const App: React.FC = () => {
   }>({ open: false, sessionKey: 0 });
 
   const previewStorage = useMemo(() => new MemoryStorageAdapter(), []);
+  const english = bundle.project.locale.toLowerCase().startsWith("en");
 
   const openWorkspaceProjectById = useCallback(
     async (projectId: string, silent = false) => {
@@ -298,11 +302,12 @@ export const App: React.FC = () => {
           chapterTitle: chapterById.get(node.chapterId ?? "")?.title,
           chapterColor: chapterById.get(node.chapterId ?? "")?.color,
           external: Boolean(currentChapterId && node.chapterId !== currentChapterId),
+          english,
           inbound: currentChapterId ? bundle.graph.nodes.filter((source) => source.chapterId !== currentChapterId && outgoingTargets(source).includes(node.id)).map((source) => chapterById.get(source.chapterId ?? "")?.title ?? source.chapterId ?? "?") : []
         }
       };
     });
-  }, [bundle, dragPositions, issueCountsByNode, selectedNodeId, currentChapterId]);
+  }, [bundle, dragPositions, issueCountsByNode, selectedNodeId, currentChapterId, english]);
 
   const rfEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
@@ -751,8 +756,9 @@ export const App: React.FC = () => {
 
   return (
     <div className="ed-root">
-      <nav className="ch-tabs"><button onClick={() => { setActiveTab("chapters"); setCurrentChapterId(null); }}>챕터 설정</button><button onClick={() => { setActiveTab("game"); setCurrentChapterId(null); }}>게임 구성</button><button onClick={() => setActiveTab("characters")}>등장 인물</button><button onClick={() => setActiveTab("assets")}>컷신 에셋</button></nav>
+      <nav className="ch-tabs"><button onClick={() => { setActiveTab("chapters"); setCurrentChapterId(null); }}>{english ? "Chapters" : "챕터 설정"}</button><button onClick={() => { setActiveTab("game"); setCurrentChapterId(null); }}>{english ? "Game Flow" : "게임 구성"}</button><button onClick={() => setActiveTab("characters")}>{english ? "Characters" : "등장 인물"}</button><button onClick={() => setActiveTab("assets")}>{english ? "Cutscene Assets" : "컷신 에셋"}</button><select aria-label="Language" value={english ? "en-US" : "ko-KR"} onChange={(e) => commit((prev) => ({ ...prev, project: { ...prev.project, locale: e.target.value } }))}><option value="ko-KR">한국어</option><option value="en-US">English</option></select></nav>
       <Toolbar
+        english={english}
         projectTitle={bundle.project.title}
         sourceLabel={sourceLabel}
         dirty={dirty}
@@ -804,9 +810,10 @@ export const App: React.FC = () => {
         }}
       />
 
-      {activeTab === "chapters" && !currentChapterId ? <ChapterBoard bundle={bundle} onUpdate={commit} onOpen={(id) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(null); }} onSelectNode={(id, nodeId) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(nodeId); }} /> : activeTab === "characters" || activeTab === "assets" ? <AssetLibraryModal key={activeTab} embedded bundle={bundle} initialTab={activeTab === "characters" ? "characters" : "backgrounds"} resolveAssetUrl={resolveAssetUrl} assetSizeMap={assetSizeMap} hasLocalDir={Boolean(activeWorkspaceProjectId || dirHandle)} onRegisterAssetFile={handleRegisterAssetFile} onUpdateBundle={commit} onJumpToNode={(id) => { setActiveTab("game"); setCurrentChapterId(null); setSelectedNodeId(id); }} onNotify={flashToast} onClose={() => setActiveTab("game")} /> : <><div className="ed-workspace">
-        {currentChapterId && <div className="ch-breadcrumb"><button onClick={() => { setCurrentChapterId(null); setActiveTab("chapters"); }}>← 챕터 설정</button><select value={currentChapterId} onChange={(e) => { setCurrentChapterId(e.target.value); setSelectedNodeId(null); }}>{bundle.graph.chapters?.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></div>}
+      {activeTab === "chapters" && !currentChapterId ? <ChapterBoard bundle={bundle} onUpdate={commit} onOpen={(id) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(null); }} onSelectNode={(id, nodeId) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(nodeId); }} /> : activeTab === "characters" || activeTab === "assets" ? <AssetLibraryModal key={activeTab} embedded bundle={bundle} initialTab={activeTab === "characters" ? "characters" : "all"} resolveAssetUrl={resolveAssetUrl} assetSizeMap={assetSizeMap} hasLocalDir={Boolean(activeWorkspaceProjectId || dirHandle)} onRegisterAssetFile={handleRegisterAssetFile} onUpdateBundle={commit} onJumpToNode={(id) => { setActiveTab("game"); setCurrentChapterId(null); setSelectedNodeId(id); }} onNotify={flashToast} onClose={() => setActiveTab("game")} /> : <><div className="ed-workspace">
+        {currentChapterId && <div className="ch-breadcrumb"><button onClick={() => { setCurrentChapterId(null); setActiveTab("chapters"); }}>{english ? "← Chapters" : "← 챕터 설정"}</button><select value={currentChapterId} onChange={(e) => { setCurrentChapterId(e.target.value); setSelectedNodeId(null); }}>{bundle.graph.chapters?.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></div>}
         <div className="ed-canvas-wrap">
+          {currentChapterId && <div className="ch-external-tool"><button className="ed-btn" onClick={() => setExternalLinkOpen((open) => !open)}>{english ? "+ Reference Another Chapter" : "+ 다른 챕터 노드 참조"}</button>{externalLinkOpen && <div className="ch-external-form"><label>{english ? "Source output" : "연결 출발점"}<select value={externalSource} onChange={(e) => setExternalSource(e.target.value)}><option value="">{english ? "Choose source and output" : "출발 노드와 출력을 선택"}</option>{bundle.graph.nodes.filter((node) => node.chapterId === currentChapterId).flatMap((node) => node.type === "scene" ? [{ value: `${node.id}|next`, label: `${node.title} → 다음` }] : node.type === "branch" ? node.choices.map((choice) => ({ value: `${node.id}|${choice.id}`, label: `${node.title} → ${choice.text}` })) : node.type === "condition" ? [...node.rules.map((rule) => ({ value: `${node.id}|${rule.id}`, label: `${node.title} → ${rule.label ?? rule.id}` })), { value: `${node.id}|default`, label: `${node.title} → 기본` }] : []).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label>{english ? "Target node" : "대상 노드"}<select value={externalTarget} onChange={(e) => setExternalTarget(e.target.value)}><option value="">{english ? "Choose another chapter node" : "다른 챕터의 노드를 선택"}</option>{bundle.graph.chapters?.filter((chapter) => chapter.id !== currentChapterId).map((chapter) => <optgroup key={chapter.id} label={chapter.title}>{bundle.graph.nodes.filter((node) => node.chapterId === chapter.id).map((node) => <option key={node.id} value={node.id}>{node.title} ({node.id})</option>)}</optgroup>)}</select></label><button className="ed-btn ed-btn-primary" disabled={!externalSource || !externalTarget} onClick={() => { const [source, sourceHandle] = externalSource.split("|"); handleConnect({ source: source!, sourceHandle: sourceHandle!, target: externalTarget, targetHandle: null }); setExternalLinkOpen(false); setExternalSource(""); setExternalTarget(""); }}>{english ? "Connect" : "연결"}</button></div>}</div>}
           <ReactFlow
             nodes={rfNodes}
             edges={rfEdges}

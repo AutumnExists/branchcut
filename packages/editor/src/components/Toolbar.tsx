@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 export interface ToolbarProps {
+  english?: boolean;
   projectTitle: string;
   sourceLabel: string;
   dirty: boolean;
@@ -53,6 +54,7 @@ export interface ToolbarProps {
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
+  english = false,
   projectTitle,
   sourceLabel,
   dirty,
@@ -107,7 +109,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onOpenProjects}
           title="branchcut/projects/ 멀티 게임 프로젝트 관리 및 전환"
         >
-          <Layers size={14} /> 프로젝트{workspaceProjectCount > 0 ? ` (${workspaceProjectCount})` : ""}
+          <Layers size={14} /> {english ? "Projects" : "프로젝트"}{workspaceProjectCount > 0 ? ` (${workspaceProjectCount})` : ""}
         </button>
         {canSaveDirect && (
           <button
@@ -116,7 +118,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             onClick={onSaveDirect}
             title="현재 게임 폴더에 직접 저장"
           >
-            <Save size={14} /> 저장
+            <Save size={14} /> {english ? "Save" : "저장"}
           </button>
         )}
         <button
@@ -125,12 +127,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onOpenExportModal}
           title="불필요한 파일을 제거한 클린 게임 배포판 내보내기 (Web / Godot 4)"
         >
-          <Rocket size={14} /> 게임 내보내기
+          <Rocket size={14} /> {english ? "Export Game" : "게임 내보내기"}
         </button>
         <span className="ed-divider" />
         {supportsFolderIO && (
           <button type="button" className="ed-btn" onClick={onOpenFolder} title="외부 로컬 프로젝트 폴더 열기">
-            <FolderOpen size={14} /> 외부 폴더
+            <FolderOpen size={14} /> {english ? "Open Folder" : "외부 폴더"}
           </button>
         )}
         <button
@@ -139,7 +141,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={() => fileInputRef.current?.click()}
           title=".zip 프로젝트 패키지 또는 .branchcut.json 번들 불러오기"
         >
-          <Upload size={14} /> 불러오기
+          <Upload size={14} /> {english ? "Import" : "불러오기"}
         </button>
         <input
           ref={fileInputRef}
@@ -159,7 +161,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <Download size={14} /> JSON
         </button>
         <button type="button" className="ed-btn" onClick={onLoadDemo} title="내장 3분 샘플로 전환">
-          <RotateCcw size={14} /> 샘플
+          <RotateCcw size={14} /> {english ? "Sample" : "샘플"}
         </button>
       </div>
 
@@ -170,7 +172,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onOpenAssetLibrary}
           title="캐릭터 · 배경 · 컷신 CG · 오디오 통합 라이브러리"
         >
-          <FolderKanban size={14} /> 에셋 라이브러리 ({totalAssetCount})
+          <FolderKanban size={14} /> {english ? "Asset Library" : "에셋 라이브러리"} ({totalAssetCount})
         </button>
         <span className="ed-divider" />
         <button type="button" className="ed-btn ed-btn-icon" disabled={!canUndo} onClick={onUndo} title="실행 취소 (Ctrl+Z)">
@@ -196,7 +198,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           <Plus size={13} /> Ending
         </button>
         <button type="button" className="ed-btn" onClick={onAutoLayout} title="순서도 자동 정렬">
-          <LayoutGrid size={14} /> 정렬
+          <LayoutGrid size={14} /> {english ? "Arrange" : "정렬"}
         </button>
       </div>
 
@@ -220,7 +222,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
             <CheckCircle2 size={14} />
           )}
           <span>
-            검증 {errorCount > 0 ? `오류 ${errorCount}` : warningCount > 0 ? `경고 ${warningCount}` : "정상"}
+            {english ? "Validate" : "검증"} {errorCount > 0 ? `${english ? "Errors" : "오류"} ${errorCount}` : warningCount > 0 ? `${english ? "Warnings" : "경고"} ${warningCount}` : english ? "OK" : "정상"}
           </span>
         </button>
 
@@ -230,7 +232,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onPlayFromStart}
           title="처음부터 플레이 테스트"
         >
-          <Play size={14} /> 처음부터
+          <Play size={14} /> {english ? "From Start" : "처음부터"}
         </button>
         <button
           type="button"
@@ -239,7 +241,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
           onClick={onPlayFromSelected}
           title="선택한 노드부터 즉시 테스트"
         >
-          <PlayCircle size={14} /> 선택 노드부터
+          <PlayCircle size={14} /> {english ? "From Selected Node" : "선택 노드부터"}
         </button>
       </div>
     </header>
