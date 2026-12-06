@@ -328,7 +328,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
     if (currentBeat.speakerCharacterId) {
       const char = bundle.project.assets.characters[currentBeat.speakerCharacterId];
       if (char) {
-        return { name: char.name, color: char.themeColor };
+        return { name: currentBeat.speaker?.trim() || char.name, color: char.themeColor };
       }
     }
     if (currentBeat.speaker) {

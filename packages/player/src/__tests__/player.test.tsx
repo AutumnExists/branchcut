@@ -166,4 +166,28 @@ describe("@branchcut/player integration (demo-escape v0.2)", () => {
     expect(charImg.getAttribute("src")).toContain("mina_neutral.svg");
     expect(charImg.style.transform).toBe("translateY(-24px) scale(1.25)");
   });
+
+  it("preserves explicit speaker display label when paired with speakerCharacterId", () => {
+    const bundle = loadDemoBundle();
+    bundle.project.assets.characters.mina!.themeColor = "#a78bfa";
+    bundle.scenes["scenes/intro_quake.json"]!.beats[0] = {
+      type: "vn",
+      bg: "bg_hallway_smoke",
+      speakerCharacterId: "mina",
+      speaker: "미나 (V.O.)",
+      text: "무전 테스트"
+    };
+
+    render(
+      <BranchCutPlayer
+        bundle={bundle}
+        storage={new MemoryStorageAdapter()}
+        instantText={true}
+      />
+    );
+
+    const badge = document.querySelector(".bc-speaker-badge") as HTMLElement;
+    expect(badge).toHaveTextContent("미나 (V.O.)");
+    expect(badge.style.backgroundColor).toBe("rgb(167, 139, 250)");
+  });
 });
