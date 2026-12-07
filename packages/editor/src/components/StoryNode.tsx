@@ -13,6 +13,7 @@ import {
   Zap,
   RotateCcw
 } from "lucide-react";
+import { CopyButton } from "./CopyButton.js";
 
 export interface StoryNodeData extends Record<string, unknown> {
   node: GraphNode;
@@ -101,7 +102,17 @@ export const StoryNodeCard: React.FC<NodeProps> = ({ data, selected }) => {
         {!external && inbound && inbound.length > 0 && <div className="ed-node-inbound">← {english ? `From ${inbound[0]}${inbound.length > 1 ? ` + ${inbound.length - 1} more` : ""}` : `${inbound[0]}${inbound.length > 1 ? ` 외 ${inbound.length - 1}곳` : ""}에서 진입`}</div>}
         <div className="ed-node-title">{node.title}</div>
         <div className="ed-node-meta">
-          <span className="ed-node-id">{node.id}</span>
+          <span className="ed-node-id-group">
+            <span className="ed-node-id">{node.id}</span>
+            <CopyButton
+              text={node.id}
+              label={english ? "Node ID" : "노드 ID"}
+              english={Boolean(english)}
+              size={10}
+              compact
+              className="nodrag nopan ed-node-id-copy"
+            />
+          </span>
           {(node.type === "scene" || node.type === "ending") && beatCount !== undefined && (
             <span>{beatCount} beats</span>
           )}

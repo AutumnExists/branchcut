@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   getAudioAssetKind,
   getAudioAssetLabel,
+  getAudioAssetSources,
   getCharacterDefaultExpressionKey,
   getImageAssetLabel,
   getImageAssetPath,
@@ -48,6 +49,11 @@ import {
   VisualAssetPicker,
   type VisualAssetOption
 } from "./VisualAssetPicker.js";
+import {
+  AssetCopyBar,
+  CopyButton,
+  getAssetFileName
+} from "./CopyButton.js";
 import type { AssetLibraryOpenRequest } from "./AssetLibraryModal.js";
 
 export interface InspectorProps {
@@ -110,6 +116,20 @@ export const Inspector: React.FC<InspectorProps> = ({
   const charIds = Object.keys(bundle.project.assets.characters);
   const varIds = Object.keys(bundle.project.variables);
   const sceneRefs = Object.keys(bundle.scenes);
+  const english = bundle.project.locale.toLowerCase().startsWith("en");
+
+  const getAudioFirstPath = (audioId: string | null | undefined): string | null => {
+    if (!audioId) return null;
+    return getAudioAssetSources(bundle.project.assets.audio[audioId])[0] ?? null;
+  };
+
+  const getCharacterExpressionPath = (
+    charId: string,
+    expression: string
+  ): string | null => {
+    const charDef = bundle.project.assets.characters[charId];
+    return charDef ? getImageAssetPath(charDef.expressions[expression]) : null;
+  };
 
   const renderConditionListEditor = (
     conditions: ParameterCondition[],
@@ -462,98 +482,107 @@ export const Inspector: React.FC<InspectorProps> = ({
           <div className="ed-char-list">
             {characters.map((ch, cIdx) => {
               const exprOptions = getExpressionOptions(ch.id);
+              const exprPath = getCharacterExpressionPath(ch.id, ch.expression);
               return (
-                <div key={cIdx} className="ed-char-row-v2">
-                  <VisualAssetPicker
-                    value={ch.id}
-                    options={charOptions}
-                    placeholder="캐릭터"
-                    quickCreateLabel="새 캐릭터 바로 등록..."
-                    onSelect={(nextId) => {
-                      const nextChar = bundle.project.assets.characters[nextId];
-                      const nextExp = nextChar
-                        ? getCharacterDefaultExpressionKey(nextChar) ?? "default"
-                        : "default";
-                      onChange(
-                        characters.map((item, j) =>
-                          j === cIdx ? { ...item, id: nextId, expression: nextExp } : item
-                        )
-                      );
-                    }}
-                    onQuickCreate={() =>
-                      onOpenAssetLibrary({
-                        tab: "characters",
-                        onAssetCreated: (newCharId, newExprKey) => {
-                          onChange(
-                            characters.map((item, j) =>
-                              j === cIdx
-                                ? {
-                                    ...item,
-                                    id: newCharId,
-                                    expression: newExprKey ?? "default"
-                                  }
-                                : item
-                            )
-                          );
-                        }
-                      })
-                    }
-                  />
-                  <VisualAssetPicker
-                    value={ch.expression}
-                    options={exprOptions}
-                    placeholder="표정"
-                    quickCreateLabel="새 표정 바로 등록..."
-                    onSelect={(nextExp) =>
-                      onChange(
-                        characters.map((item, j) =>
-                          j === cIdx ? { ...item, expression: nextExp } : item
-                        )
-                      )
-                    }
-                    onQuickCreate={() =>
-                      onOpenAssetLibrary({
-                        tab: "characters",
-                        focusCharacterId: ch.id,
-                        onAssetCreated: (cid, exprKey) => {
-                          if (cid === ch.id && exprKey) {
+                <div key={cIdx} className="ed-char-item">
+                  <div className="ed-char-row-v2">
+                    <VisualAssetPicker
+                      value={ch.id}
+                      options={charOptions}
+                      placeholder="캐릭터"
+                      quickCreateLabel="새 캐릭터 바로 등록..."
+                      onSelect={(nextId) => {
+                        const nextChar = bundle.project.assets.characters[nextId];
+                        const nextExp = nextChar
+                          ? getCharacterDefaultExpressionKey(nextChar) ?? "default"
+                          : "default";
+                        onChange(
+                          characters.map((item, j) =>
+                            j === cIdx ? { ...item, id: nextId, expression: nextExp } : item
+                          )
+                        );
+                      }}
+                      onQuickCreate={() =>
+                        onOpenAssetLibrary({
+                          tab: "characters",
+                          onAssetCreated: (newCharId, newExprKey) => {
                             onChange(
                               characters.map((item, j) =>
-                                j === cIdx ? { ...item, expression: exprKey } : item
+                                j === cIdx
+                                  ? {
+                                      ...item,
+                                      id: newCharId,
+                                      expression: newExprKey ?? "default"
+                                    }
+                                  : item
                               )
                             );
                           }
-                        }
-                      })
-                    }
-                  />
-                  <select
-                    aria-label="등장 위치"
-                    value={ch.slot}
-                    onChange={(e) =>
-                      onChange(
-                        characters.map((item, j) =>
-                          j === cIdx
-                            ? { ...item, slot: e.target.value as CharacterSlot }
-                            : item
+                        })
+                      }
+                    />
+                    <VisualAssetPicker
+                      value={ch.expression}
+                      options={exprOptions}
+                      placeholder="표정"
+                      quickCreateLabel="새 표정 바로 등록..."
+                      onSelect={(nextExp) =>
+                        onChange(
+                          characters.map((item, j) =>
+                            j === cIdx ? { ...item, expression: nextExp } : item
+                          )
                         )
-                      )
-                    }
-                  >
-                    {CHARACTER_SLOTS.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    className="ed-icon-mini ed-icon-danger"
-                    title="인물 제거"
-                    onClick={() => onChange(characters.filter((_, j) => j !== cIdx))}
-                  >
-                    <Trash2 size={12} />
-                  </button>
+                      }
+                      onQuickCreate={() =>
+                        onOpenAssetLibrary({
+                          tab: "characters",
+                          focusCharacterId: ch.id,
+                          onAssetCreated: (cid, exprKey) => {
+                            if (cid === ch.id && exprKey) {
+                              onChange(
+                                characters.map((item, j) =>
+                                  j === cIdx ? { ...item, expression: exprKey } : item
+                                )
+                              );
+                            }
+                          }
+                        })
+                      }
+                    />
+                    <select
+                      aria-label="등장 위치"
+                      value={ch.slot}
+                      onChange={(e) =>
+                        onChange(
+                          characters.map((item, j) =>
+                            j === cIdx
+                              ? { ...item, slot: e.target.value as CharacterSlot }
+                              : item
+                          )
+                        )
+                      }
+                    >
+                      {CHARACTER_SLOTS.map((s) => (
+                        <option key={s.value} value={s.value}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="ed-icon-mini ed-icon-danger"
+                      title="인물 제거"
+                      onClick={() => onChange(characters.filter((_, j) => j !== cIdx))}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                  <AssetCopyBar
+                    assetId={`${ch.id}:${ch.expression}`}
+                    assetPath={exprPath}
+                    kindLabel={english ? "Character" : "캐릭터"}
+                    english={english}
+                  />
                 </div>
               );
             })}
@@ -775,7 +804,32 @@ export const Inspector: React.FC<InspectorProps> = ({
 
   if (readOnly && selectedNode) {
     const chapter = bundle.graph.chapters?.find((ch) => ch.id === selectedNode.chapterId);
-    return <aside className="ed-inspector"><h3>{bundle.project.locale.toLowerCase().startsWith("en") ? "External chapter · read only" : "외부 챕터 · 읽기 전용"}</h3><strong>{selectedNode.title}</strong><p>{chapter?.title}</p><button className="ed-btn" onClick={() => selectedNode.chapterId && onNavigateChapter?.(selectedNode.chapterId)}>{bundle.project.locale.toLowerCase().startsWith("en") ? `Open ${chapter?.title} detail` : `${chapter?.title} 디테일로 이동`}</button></aside>;
+    return (
+      <aside className="ed-inspector">
+        <div className="ed-insp-section">
+          <div className="ed-insp-top-row">
+            <span className="ed-insp-id-group">
+              <span className="ed-insp-id">{selectedNode.id}</span>
+              <CopyButton
+                text={selectedNode.id}
+                label={english ? "Node ID" : "노드 ID"}
+                english={english}
+                size={12}
+              />
+            </span>
+          </div>
+          <h3>{english ? "External chapter · read only" : "외부 챕터 · 읽기 전용"}</h3>
+          <strong>{selectedNode.title}</strong>
+          <p>{chapter?.title}</p>
+          <button
+            className="ed-btn"
+            onClick={() => selectedNode.chapterId && onNavigateChapter?.(selectedNode.chapterId)}
+          >
+            {english ? `Open ${chapter?.title} detail` : `${chapter?.title} 디테일로 이동`}
+          </button>
+        </div>
+      </aside>
+    );
   }
 
   const renderTargetOptions = () => (bundle.graph.chapters ?? []).map((chapter) => (
@@ -786,11 +840,19 @@ export const Inspector: React.FC<InspectorProps> = ({
 
   return (
     <aside className="ed-inspector">
-      {selectedNode.chapterId && bundle.graph.nodes.some((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)) && <div className="ed-insp-section"><h3>{bundle.project.locale.toLowerCase().startsWith("en") ? "Incoming from another chapter" : "다른 챕터에서 진입"}</h3>{bundle.graph.nodes.filter((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)).map((source) => <button key={source.id} className="ed-btn ch-link" onClick={() => source.chapterId && onNavigateNode?.(source.chapterId, source.id)}>{bundle.graph.chapters?.find((ch) => ch.id === source.chapterId)?.title}: {source.title}</button>)}</div>}
+      {selectedNode.chapterId && bundle.graph.nodes.some((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)) && <div className="ed-insp-section"><h3>{english ? "Incoming from another chapter" : "다른 챕터에서 진입"}</h3>{bundle.graph.nodes.filter((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)).map((source) => <button key={source.id} className="ed-btn ch-link" onClick={() => source.chapterId && onNavigateNode?.(source.chapterId, source.id)}>{bundle.graph.chapters?.find((ch) => ch.id === source.chapterId)?.title}: {source.title}</button>)}</div>}
       {/* Node Header */}
       <div className="ed-insp-section">
         <div className="ed-insp-top-row">
-          <span className="ed-insp-id">{selectedNode.id}</span>
+          <span className="ed-insp-id-group">
+            <span className="ed-insp-id">{selectedNode.id}</span>
+            <CopyButton
+              text={selectedNode.id}
+              label={english ? "Node ID" : "노드 ID"}
+              english={english}
+              size={12}
+            />
+          </span>
           <div className="ed-insp-top-actions">
             {bundle.graph.startNodeId !== selectedNode.id && (
               <button
@@ -1395,20 +1457,120 @@ export const Inspector: React.FC<InspectorProps> = ({
 
           <div className="ed-insp-section">
             <h3 className="ed-insp-heading">Stage Snapshot (자동 상속 + 오버라이드)</h3>
-            {computedStage && (
-              <div className="ed-snapshot-preview">
-                <div>자동 계산 배경: <code>{computedStage.bg ?? "(없음)"}</code></div>
-                <div>자동 계산 BGM: <code>{computedStage.bgm ?? "(없음)"}</code></div>
-                <div>
-                  캐릭터:{" "}
-                  <code>
-                    {computedStage.characters.length > 0
-                      ? computedStage.characters.map((c) => `${c.id}:${c.expression}`).join(", ")
-                      : "(없음)"}
-                  </code>
+            {computedStage && (() => {
+              const computedBgPath = computedStage.bg
+                ? getImageAssetPath(bundle.project.assets.backgrounds[computedStage.bg])
+                : null;
+              const computedBgFile = getAssetFileName(computedBgPath);
+              const computedBgmPath = getAudioFirstPath(computedStage.bgm);
+              const computedBgmFile = getAssetFileName(computedBgmPath);
+              return (
+                <div className="ed-snapshot-preview">
+                  <div className="ed-snapshot-row">
+                    <span>자동 계산 배경:</span>
+                    {computedStage.bg ? (
+                      <span className="ed-snapshot-tokens">
+                        <span className="ed-snapshot-token">
+                          <code>{computedStage.bg}</code>
+                          <CopyButton
+                            text={computedStage.bg}
+                            label={english ? "Background ID" : "배경 ID"}
+                            english={english}
+                            size={11}
+                            compact
+                          />
+                        </span>
+                        {computedBgFile && computedBgFile !== computedStage.bg && (
+                          <span className="ed-snapshot-token" title={computedBgPath ?? computedBgFile}>
+                            <code>{computedBgFile}</code>
+                            <CopyButton
+                              text={computedBgFile}
+                              label={english ? "Background filename" : "배경 파일명"}
+                              english={english}
+                              size={11}
+                              compact
+                            />
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <code>(없음)</code>
+                    )}
+                  </div>
+                  <div className="ed-snapshot-row">
+                    <span>자동 계산 BGM:</span>
+                    {computedStage.bgm ? (
+                      <span className="ed-snapshot-tokens">
+                        <span className="ed-snapshot-token">
+                          <code>{computedStage.bgm}</code>
+                          <CopyButton
+                            text={computedStage.bgm}
+                            label="BGM ID"
+                            english={english}
+                            size={11}
+                            compact
+                          />
+                        </span>
+                        {computedBgmFile && computedBgmFile !== computedStage.bgm && (
+                          <span className="ed-snapshot-token" title={computedBgmPath ?? computedBgmFile}>
+                            <code>{computedBgmFile}</code>
+                            <CopyButton
+                              text={computedBgmFile}
+                              label={english ? "BGM filename" : "BGM 파일명"}
+                              english={english}
+                              size={11}
+                              compact
+                            />
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <code>(없음)</code>
+                    )}
+                  </div>
+                  <div className="ed-snapshot-row">
+                    <span>캐릭터:</span>
+                    {computedStage.characters.length > 0 ? (
+                      <span className="ed-snapshot-tokens">
+                        {computedStage.characters.map((c, idx) => {
+                          const charKey = `${c.id}:${c.expression}`;
+                          const charPath = getCharacterExpressionPath(c.id, c.expression);
+                          const charFile = getAssetFileName(charPath);
+                          return (
+                            <React.Fragment key={`${charKey}-${idx}`}>
+                              <span className="ed-snapshot-token">
+                                <code>{charKey}</code>
+                                <CopyButton
+                                  text={charKey}
+                                  label={english ? "Character ID" : "캐릭터 ID"}
+                                  english={english}
+                                  size={11}
+                                  compact
+                                />
+                              </span>
+                              {charFile && charFile !== charKey && (
+                                <span className="ed-snapshot-token" title={charPath ?? charFile}>
+                                  <code>{charFile}</code>
+                                  <CopyButton
+                                    text={charFile}
+                                    label={english ? "Character filename" : "캐릭터 파일명"}
+                                    english={english}
+                                    size={11}
+                                    compact
+                                  />
+                                </span>
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                      </span>
+                    ) : (
+                      <code>(없음)</code>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
             <div className="ed-grid-2">
               <div className="ed-field">
                 <span>배경 오버라이드</span>
@@ -1441,10 +1603,21 @@ export const Inspector: React.FC<InspectorProps> = ({
                     })
                   }
                 />
+                {selectedNode.stageSnapshot?.bg && (
+                  <AssetCopyBar
+                    assetId={selectedNode.stageSnapshot.bg}
+                    assetPath={getImageAssetPath(
+                      bundle.project.assets.backgrounds[selectedNode.stageSnapshot.bg]
+                    )}
+                    kindLabel={english ? "Background" : "배경"}
+                    english={english}
+                  />
+                )}
               </div>
-              <label className="ed-field">
+              <div className="ed-field">
                 <span>BGM 오버라이드</span>
                 <select
+                  aria-label="BGM 오버라이드"
                   value={
                     selectedNode.stageSnapshot?.bgm === null
                       ? "__STOP__"
@@ -1471,7 +1644,16 @@ export const Inspector: React.FC<InspectorProps> = ({
                     </option>
                   ))}
                 </select>
-              </label>
+                {typeof selectedNode.stageSnapshot?.bgm === "string" &&
+                  selectedNode.stageSnapshot.bgm.length > 0 && (
+                    <AssetCopyBar
+                      assetId={selectedNode.stageSnapshot.bgm}
+                      assetPath={getAudioFirstPath(selectedNode.stageSnapshot.bgm)}
+                      kindLabel="BGM"
+                      english={english}
+                    />
+                  )}
+              </div>
             </div>
             {renderCharacterEditor(
               selectedNode.stageSnapshot?.characters,
@@ -1496,7 +1678,16 @@ export const Inspector: React.FC<InspectorProps> = ({
             <h3 className="ed-insp-heading">
               씬 타임라인 ({activeScene.beats.length} beats)
             </h3>
-            <span className="ed-scene-ref">{activeSceneRef}</span>
+            <span className="ed-scene-ref-group">
+              <span className="ed-scene-ref">{activeSceneRef}</span>
+              <CopyButton
+                text={activeSceneRef}
+                label={english ? "Scene file" : "씬 파일"}
+                english={english}
+                size={11}
+                compact
+              />
+            </span>
           </div>
           {retrySceneEditable && (
             <div className="ed-retry-timeline-switch">
@@ -1686,6 +1877,14 @@ export const Inspector: React.FC<InspectorProps> = ({
                           alt={beat.bg ?? ""}
                         />
                       )}
+                      {beat.bg && (
+                        <AssetCopyBar
+                          assetId={beat.bg}
+                          assetPath={bgPath}
+                          kindLabel={english ? "Background" : "배경"}
+                          english={english}
+                        />
+                      )}
 
                       {renderCharacterEditor(
                         beat.clearCharacters ? [] : beat.characters,
@@ -1785,6 +1984,14 @@ export const Inspector: React.FC<InspectorProps> = ({
                           alt={beat.image}
                         />
                       )}
+                      {beat.image && (
+                        <AssetCopyBar
+                          assetId={beat.image}
+                          assetPath={cgPath}
+                          kindLabel={english ? "Cutscene CG" : "컷신 CG"}
+                          english={english}
+                        />
+                      )}
                       <label className="ed-field-sm">
                         <span>캡션</span>
                         <textarea
@@ -1820,84 +2027,97 @@ export const Inspector: React.FC<InspectorProps> = ({
                       </select>
                     </label>
                     <div className="ed-panel-sublist">
-                      {beat.panels.map((p, pIdx) => (
-                        <div key={pIdx} className="ed-panel-item">
-                          <div className="ed-panel-item-head">
-                            <VisualAssetPicker
-                              value={p.image}
-                              options={cgOptions}
-                              placeholder="패널 CG"
-                              quickCreateLabel="새 컷신 CG 바로 등록..."
-                              onSelect={(val) =>
-                                patchBeat(idx, {
-                                  ...beat,
-                                  panels: beat.panels.map((item, j) =>
-                                    j === pIdx ? { ...item, image: val } : item
-                                  )
-                                })
-                              }
-                              onQuickCreate={() =>
-                                onOpenAssetLibrary({
-                                  tab: "cutscenes",
-                                  onAssetCreated: (newCgId) =>
-                                    patchBeat(idx, {
-                                      ...beat,
-                                      panels: beat.panels.map((item, j) =>
-                                        j === pIdx ? { ...item, image: newCgId } : item
-                                      )
-                                    })
-                                })
-                              }
-                            />
-                            <select
-                              value={p.layout}
+                      {beat.panels.map((p, pIdx) => {
+                        const panelPath = getImageAssetPath(
+                          bundle.project.assets.cutscenes[p.image]
+                        );
+                        return (
+                          <div key={pIdx} className="ed-panel-item">
+                            <div className="ed-panel-item-head">
+                              <VisualAssetPicker
+                                value={p.image}
+                                options={cgOptions}
+                                placeholder="패널 CG"
+                                quickCreateLabel="새 컷신 CG 바로 등록..."
+                                onSelect={(val) =>
+                                  patchBeat(idx, {
+                                    ...beat,
+                                    panels: beat.panels.map((item, j) =>
+                                      j === pIdx ? { ...item, image: val } : item
+                                    )
+                                  })
+                                }
+                                onQuickCreate={() =>
+                                  onOpenAssetLibrary({
+                                    tab: "cutscenes",
+                                    onAssetCreated: (newCgId) =>
+                                      patchBeat(idx, {
+                                        ...beat,
+                                        panels: beat.panels.map((item, j) =>
+                                          j === pIdx ? { ...item, image: newCgId } : item
+                                        )
+                                      })
+                                  })
+                                }
+                              />
+                              <select
+                                value={p.layout}
+                                onChange={(e) =>
+                                  patchBeat(idx, {
+                                    ...beat,
+                                    panels: beat.panels.map((item, j) =>
+                                      j === pIdx
+                                        ? { ...item, layout: e.target.value as PanelLayout }
+                                        : item
+                                    )
+                                  })
+                                }
+                              >
+                                {PANEL_LAYOUTS.map((l) => (
+                                  <option key={l.value} value={l.value}>
+                                    {l.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="ed-icon-mini ed-icon-danger"
+                                disabled={beat.panels.length <= 1}
+                                title="패널 삭제"
+                                onClick={() =>
+                                  patchBeat(idx, {
+                                    ...beat,
+                                    panels: beat.panels.filter((_, j) => j !== pIdx)
+                                  })
+                                }
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                            {p.image && (
+                              <AssetCopyBar
+                                assetId={p.image}
+                                assetPath={panelPath}
+                                kindLabel={english ? "Cutscene panel" : "컷신 패널"}
+                                english={english}
+                              />
+                            )}
+                            <input
+                              type="text"
+                              value={p.caption ?? ""}
+                              placeholder="패널 캡션"
                               onChange={(e) =>
                                 patchBeat(idx, {
                                   ...beat,
                                   panels: beat.panels.map((item, j) =>
-                                    j === pIdx
-                                      ? { ...item, layout: e.target.value as PanelLayout }
-                                      : item
+                                    j === pIdx ? { ...item, caption: e.target.value } : item
                                   )
                                 })
                               }
-                            >
-                              {PANEL_LAYOUTS.map((l) => (
-                                <option key={l.value} value={l.value}>
-                                  {l.label}
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              className="ed-icon-mini ed-icon-danger"
-                              disabled={beat.panels.length <= 1}
-                              title="패널 삭제"
-                              onClick={() =>
-                                patchBeat(idx, {
-                                  ...beat,
-                                  panels: beat.panels.filter((_, j) => j !== pIdx)
-                                })
-                              }
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                            />
                           </div>
-                          <input
-                            type="text"
-                            value={p.caption ?? ""}
-                            placeholder="패널 캡션"
-                            onChange={(e) =>
-                              patchBeat(idx, {
-                                ...beat,
-                                panels: beat.panels.map((item, j) =>
-                                  j === pIdx ? { ...item, caption: e.target.value } : item
-                                )
-                              })
-                            }
-                          />
-                        </div>
-                      ))}
+                        );
+                      })}
                       <button
                         type="button"
                         className="ed-btn ed-btn-xs"
@@ -1923,9 +2143,10 @@ export const Inspector: React.FC<InspectorProps> = ({
 
                 {beat.type === "audio" && (
                   <div className="ed-grid-2">
-                    <label className="ed-field-sm">
+                    <div className="ed-field-sm">
                       <span>BGM</span>
                       <select
+                        aria-label="BGM"
                         value={beat.bgm ?? ""}
                         onChange={(e) =>
                           patchBeat(idx, {
@@ -1941,10 +2162,19 @@ export const Inspector: React.FC<InspectorProps> = ({
                           </option>
                         ))}
                       </select>
-                    </label>
-                    <label className="ed-field-sm">
+                      {beat.bgm && (
+                        <AssetCopyBar
+                          assetId={beat.bgm}
+                          assetPath={getAudioFirstPath(beat.bgm)}
+                          kindLabel="BGM"
+                          english={english}
+                        />
+                      )}
+                    </div>
+                    <div className="ed-field-sm">
                       <span>SFX</span>
                       <select
+                        aria-label="SFX"
                         value={beat.sfx ?? ""}
                         onChange={(e) =>
                           patchBeat(idx, {
@@ -1960,7 +2190,15 @@ export const Inspector: React.FC<InspectorProps> = ({
                           </option>
                         ))}
                       </select>
-                    </label>
+                      {beat.sfx && (
+                        <AssetCopyBar
+                          assetId={beat.sfx}
+                          assetPath={getAudioFirstPath(beat.sfx)}
+                          kindLabel="SFX"
+                          english={english}
+                        />
+                      )}
+                    </div>
                   </div>
                 )}
 
