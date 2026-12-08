@@ -55,4 +55,13 @@ There is no lint script. CI (`.github/workflows/deploy-manual.yml`) only deploys
 ## Repo layout rules
 
 - `projects/` (real games) and `exports/` (build output) are gitignored — the public repo must not track game content. Public examples live in `samples/demo-escape/` and `docs/manual/example-project/`.
+- Some games are their own nested git repos (e.g. `projects/toegeun-bulga/`, the private game 《퇴근 불가》, with its own `master`). Commit game changes there and framework changes here; never stage game files in this repo.
+- Projects are isolated: no asset sharing between `projects/<id>/` folders. All authoring happens inside this repo; nothing here may reference files in an external output folder.
+- Releases are fully standalone exports (web first; `file://` must work). Ship games only via `exportProject`, never by pointing at editor or `projects/` paths.
+- After merging a branch, immediately remove the temporary worktree and the merged temp branch.
+
+## Planned direction (owner decisions, not yet implemented)
+
+- i18n: Korean first, then English. Keep game logic/config JSON as is; move only displayed text (dialogue, narration, etc.) into a per-language table keyed by stable IDs, switchable at runtime from the player settings without a separate download.
+- Stage 2 native runtime: Godot 4 consuming the same JSON. Keep `conformance/` and the core's engine neutrality in mind for any engine change.
 - `docs/architecture-export-and-projects.md` and `docs/01_architecture_review_and_plan.md` hold design rationale; `docs/manual/` is the public user manual (Pages-deployed).
