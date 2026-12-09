@@ -362,8 +362,9 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   const transitionClass =
     activeTransition !== "none" ? `bc-trans-${activeTransition}` : "";
 
+  // translate="no": browser machine translation fights the typewriter re-renders (KO/EN flicker); game i18n is ours
   return (
-    <div className={`bc-player ${className}`}>
+    <div className={`bc-player ${className}`} translate="no">
       {/* Top HUD */}
       <header className="bc-hud">
         <div className="bc-hud-left">
