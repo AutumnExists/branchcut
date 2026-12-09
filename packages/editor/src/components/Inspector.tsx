@@ -739,7 +739,10 @@ export const Inspector: React.FC<InspectorProps> = ({
       : null;
   const activeScene = activeSceneRef ? bundle.scenes[activeSceneRef] : null;
 
-  const addBeat = (kind: "vn" | "fullscreen_cg" | "panel_sequence" | "audio" | "wait") => {
+  const addBeat = (
+    kind: "vn" | "fullscreen_cg" | "panel_sequence" | "audio" | "wait",
+    insertAt?: number
+  ) => {
     if (!activeSceneRef) return;
     let newBeat: Beat;
     if (kind === "vn") {
@@ -771,7 +774,11 @@ export const Inspector: React.FC<InspectorProps> = ({
       newBeat = { type: "wait", durationMs: 500 };
     }
 
-    updateScene(activeSceneRef, (s) => ({ ...s, beats: [...s.beats, newBeat] }));
+    updateScene(activeSceneRef, (s) => {
+      const beats = [...s.beats];
+      beats.splice(insertAt ?? beats.length, 0, newBeat);
+      return { ...s, beats };
+    });
   };
 
   const moveBeat = (index: number, delta: number) => {
@@ -1737,6 +1744,30 @@ export const Inspector: React.FC<InspectorProps> = ({
                     {beat.type === "cutscene" ? `CUTSCENE · ${beat.mode}` : beat.type.toUpperCase()}
                   </span>
                   <div className="ed-beat-controls">
+                    <select
+                      className="ed-beat-insert"
+                      value=""
+                      title="이 비트 앞/뒤에 삽입"
+                      aria-label={`#${idx + 1} 비트 앞/뒤에 삽입`}
+                      onChange={(e) => {
+                        const [pos, kind] = e.target.value.split(":") as [
+                          "before" | "after",
+                          Parameters<typeof addBeat>[0]
+                        ];
+                        addBeat(kind, pos === "before" ? idx : idx + 1);
+                      }}
+                    >
+                      <option value="" disabled>+ 삽입</option>
+                      {(["before", "after"] as const).map((pos) => (
+                        <optgroup key={pos} label={pos === "before" ? "앞에 삽입" : "뒤에 삽입"}>
+                          <option value={`${pos}:vn`}>VN</option>
+                          <option value={`${pos}:fullscreen_cg`}>CG</option>
+                          <option value={`${pos}:panel_sequence`}>패널</option>
+                          <option value={`${pos}:audio`}>오디오</option>
+                          <option value={`${pos}:wait`}>대기</option>
+                        </optgroup>
+                      ))}
+                    </select>
                     <button
                       type="button"
                       className="ed-icon-mini"

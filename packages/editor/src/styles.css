@@ -491,6 +491,7 @@ body,
 }
 
 .ed-icon-mini:disabled { opacity: 0.35; cursor: not-allowed; }
+.ed-subcard select.ed-beat-insert { width: auto; padding: 3px 4px; font-size: 11px; border-radius: 5px; }
 .ed-icon-danger:hover { color: #f87171; border-color: #ef4444; }
 
 .ed-asset-thumb {
