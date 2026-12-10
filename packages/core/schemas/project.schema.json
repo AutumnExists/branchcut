@@ -79,6 +79,7 @@
               "role": { "type": "string" },
               "description": { "type": "string" },
               "themeColor": { "type": "string" },
+              "framing": { "enum": ["bust", "full"], "description": "16:9 stage framing; default bust" },
               "scale": { "type": "number", "exclusiveMinimum": 0 },
               "offsetY": { "type": "number" },
               "defaultExpression": { "type": "string" },

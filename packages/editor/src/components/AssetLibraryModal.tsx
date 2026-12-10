@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   EXPRESSION_PRESETS,
   findAssetUsages,
@@ -23,9 +24,10 @@ import {
   type AudioKind,
   type CharacterAsset,
   type StoryBundle,
-  type VariableDefinition
+  type VariableDefinition,
+  type CharacterFraming
 } from "@branchcut/core";
-import { StoryAudioEngine } from "@branchcut/player";
+import { StoryAudioEngine, characterTransform } from "@branchcut/player";
 import {
   AlertTriangle,
   Edit3,
@@ -134,6 +136,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   } | null>(null);
 
   // Rename inline prompt state (supports assets + variables)
+  const [zoomed, setZoomed] = useState<{ src: string; label: string } | null>(null);
   const [renaming, setRenaming] = useState<{
     target: AssetTarget | { kind: "variable"; id: string };
     draftId: string;
@@ -794,7 +797,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
 
         {/* Body */}
         <div className="ed-lib-body">
-          {tab === "all" && <div className="ed-asset-grid-page"><div className="ed-asset-page-bar"><div className="ed-vpicker-tags"><button className={`ed-tag-pill ${bgTagFilter === "ALL" ? "ed-tag-active" : ""}`} onClick={() => setBgTagFilter("ALL")}>{english ? "All tags" : "모든 태그"}</button>{bgAllTags.map((tag) => <button key={tag} className={`ed-tag-pill ${bgTagFilter === tag ? "ed-tag-active" : ""}`} onClick={() => setBgTagFilter(tag)}>{tag}</button>)}</div><button className="ed-btn" onClick={() => setTab("backgrounds")}>{english ? "+ Register Asset" : "+ 새 에셋 등록"}</button></div><div className="ed-asset-cards-grid">{allAssets.map((asset) => <div key={`${asset.kind}:${asset.id}`} className="ed-asset-card"><div className="ed-asset-card-media">{asset.kind === "audio" ? <button className="ed-btn" onClick={() => toggleAudioPreview(asset.id)}>{playingAudioId === asset.id ? (english ? "Stop" : "정지") : (english ? "▶ Preview" : "▶ 미리듣기")}</button> : <img src={resolveAssetUrl(asset.path ?? "")} alt={asset.label} />}</div><div className="ed-asset-card-body"><strong>{asset.kind === "background" ? (english ? "Background" : "배경") : asset.kind === "cutscene" ? (english ? "Cutscene CG" : "컷신 CG") : (english ? "Audio" : "오디오")} · {asset.label}</strong><code className="ed-asset-card-id">{asset.id}</code><textarea placeholder={english ? "Usage / direction memo" : "용도 / 연출 메모"} value={asset.description} onChange={(e) => updateAssetMemo(asset.kind, asset.id, e.target.value)} />{renderUsagePill({ kind: asset.kind, id: asset.id })}<button className="ed-btn ed-btn-xs" onClick={() => setTab(asset.kind === "background" ? "backgrounds" : asset.kind === "cutscene" ? "cutscenes" : "audio")}>{english ? "Edit details" : "상세 편집"}</button></div></div>)}</div></div>}
+          {tab === "all" && <div className="ed-asset-grid-page"><div className="ed-asset-page-bar"><div className="ed-vpicker-tags"><button className={`ed-tag-pill ${bgTagFilter === "ALL" ? "ed-tag-active" : ""}`} onClick={() => setBgTagFilter("ALL")}>{english ? "All tags" : "모든 태그"}</button>{bgAllTags.map((tag) => <button key={tag} className={`ed-tag-pill ${bgTagFilter === tag ? "ed-tag-active" : ""}`} onClick={() => setBgTagFilter(tag)}>{tag}</button>)}</div><button className="ed-btn" onClick={() => setTab("backgrounds")}>{english ? "+ Register Asset" : "+ 새 에셋 등록"}</button></div><div className="ed-asset-cards-grid">{allAssets.map((asset) => <div key={`${asset.kind}:${asset.id}`} className="ed-asset-card"><div className="ed-asset-card-media">{asset.kind === "audio" ? <button className="ed-btn" onClick={() => toggleAudioPreview(asset.id)}>{playingAudioId === asset.id ? (english ? "Stop" : "정지") : (english ? "▶ Preview" : "▶ 미리듣기")}</button> : <img src={resolveAssetUrl(asset.path ?? "")} alt={asset.label} title="클릭하여 크게 보기" className="ed-zoomable" onClick={() => setZoomed({ src: resolveAssetUrl(asset.path ?? ""), label: asset.label })} />}</div><div className="ed-asset-card-body"><strong>{asset.kind === "background" ? (english ? "Background" : "배경") : asset.kind === "cutscene" ? (english ? "Cutscene CG" : "컷신 CG") : (english ? "Audio" : "오디오")} · {asset.label}</strong><code className="ed-asset-card-id">{asset.id}</code><textarea placeholder={english ? "Usage / direction memo" : "용도 / 연출 메모"} value={asset.description} onChange={(e) => updateAssetMemo(asset.kind, asset.id, e.target.value)} />{renderUsagePill({ kind: asset.kind, id: asset.id })}<button className="ed-btn ed-btn-xs" onClick={() => setTab(asset.kind === "background" ? "backgrounds" : asset.kind === "cutscene" ? "cutscenes" : "audio")}>{english ? "Edit details" : "상세 편집"}</button></div></div>)}</div></div>}
           {/* TAB 1: CHARACTERS */}
           {tab === "characters" && (
             <div className="ed-char-split">
@@ -919,6 +922,22 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                           </div>
                         </div>
 
+                        <label className="ed-field-sm">
+                          <span>무대 구도 (16:9)</span>
+                          <select
+                            value={selectedChar.framing ?? "bust"}
+                            onChange={(e) =>
+                              updateChar(selectedCharId, (c) => ({
+                                ...c,
+                                framing: e.target.value as CharacterFraming
+                              }))
+                            }
+                          >
+                            <option value="bust">상반신 (기본)</option>
+                            <option value="full">전신 (작은 유닛)</option>
+                          </select>
+                        </label>
+
                         <div className="ed-grid-2">
                           <label className="ed-field-sm">
                             <span>기본 크기 ({(selectedChar.scale ?? 1).toFixed(2)}x)</span>
@@ -964,17 +983,18 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                               ? getImageAssetPath(selectedChar.expressions[defKey])
                               : null;
                             return defPath ? (
-                              <img
-                                src={resolveAssetUrl(defPath)}
-                                alt={selectedChar.name}
-                                className="ed-mini-stage-char"
-                                style={{
-                                  transform: `translateY(${Math.round(
-                                    (selectedChar.offsetY ?? 0) * 0.3
-                                  )}px) scale(${selectedChar.scale ?? 1})`,
-                                  transformOrigin: "bottom center"
-                                }}
-                              />
+                              // same slot geometry and transform as the player's center slot
+                              <div className="bc-char-slot bc-char-center">
+                                <img
+                                  src={resolveAssetUrl(defPath)}
+                                  alt={selectedChar.name}
+                                  className="bc-char-img"
+                                  style={{
+                                    transform: characterTransform(selectedChar),
+                                    transformOrigin: "bottom center"
+                                  }}
+                                />
+                              </div>
                             ) : (
                               <span className="ed-mini-stage-empty">NO IMAGE</span>
                             );
@@ -1097,6 +1117,15 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   {slot.required ? " · 필수" : ""}
                                 </span>
                                 {entry && renderSizeWarning(path)}
+                                {entry && (
+                                  <label
+                                    htmlFor={`ed-expr-file-${slot.key}`}
+                                    className="ed-icon-mini"
+                                    title="이미지 교체"
+                                  >
+                                    <Upload size={11} />
+                                  </label>
+                                )}
                                 {entry && !slot.required && (
                                   <button
                                     type="button"
@@ -1123,7 +1152,13 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   <img
                                     src={resolveAssetUrl(path)}
                                     alt={label}
-                                    className="ed-expr-thumb"
+                                    title="클릭하여 크게 보기"
+                                    className="ed-expr-thumb ed-zoomable"
+                                    onClick={(e) => {
+                                      // Stop the wrapping <label> from opening the file picker.
+                                      e.preventDefault();
+                                      setZoomed({ src: resolveAssetUrl(path), label });
+                                    }}
                                   />
                                 ) : (
                                   <div className="ed-expr-drop-hint">
@@ -1132,6 +1167,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                                   </div>
                                 )}
                                 <input
+                                  id={`ed-expr-file-${slot.key}`}
                                   type="file"
                                   accept="image/*"
                                   style={{ display: "none" }}
@@ -1242,7 +1278,13 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                   return (
                     <div key={id} className="ed-asset-card">
                       <div className="ed-asset-card-media">
-                        <img src={resolveAssetUrl(path)} alt={label} />
+                        <img
+                          src={resolveAssetUrl(path)}
+                          alt={label}
+                          title="클릭하여 크게 보기"
+                          className="ed-zoomable"
+                          onClick={() => setZoomed({ src: resolveAssetUrl(path), label })}
+                        />
                         <div className="ed-asset-card-overlay">
                           {renderSizeWarning(path)}
                         </div>
@@ -1370,7 +1412,13 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
                   return (
                     <div key={id} className="ed-asset-card">
                       <div className="ed-asset-card-media">
-                        <img src={resolveAssetUrl(path)} alt={label} />
+                        <img
+                          src={resolveAssetUrl(path)}
+                          alt={label}
+                          title="클릭하여 크게 보기"
+                          className="ed-zoomable"
+                          onClick={() => setZoomed({ src: resolveAssetUrl(path), label })}
+                        />
                         <div className="ed-asset-card-overlay">
                           {renderSizeWarning(path)}
                         </div>
@@ -1739,6 +1787,28 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
             </div>
           )}
         </div>
+
+        {/* Portal: a transformed ancestor would otherwise clip position: fixed to the panel. */}
+        {zoomed && createPortal(
+          <div
+            className="ed-confirm-overlay ed-zoom-overlay"
+            role="dialog"
+            aria-label={zoomed.label}
+            tabIndex={-1}
+            ref={(el) => el?.focus()}
+            onClick={() => setZoomed(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setZoomed(null);
+              }
+            }}
+          >
+            <img src={zoomed.src} alt={zoomed.label} />
+            <div className="ed-zoom-caption">{zoomed.label}</div>
+          </div>,
+          document.body
+        )}
 
         {/* Rename Sub-dialog */}
         {renaming && (

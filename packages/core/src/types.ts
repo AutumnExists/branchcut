@@ -39,11 +39,29 @@ export const AudioAssetEntrySchema = z.union([
 ]);
 export type AudioAssetEntry = z.infer<typeof AudioAssetEntrySchema>;
 
+// The stage is always 16:9. Characters render as a bust shot by default; "full" shows the whole
+// sprite (small units). scale/offsetY fine-tune on top of the preset; offsetY is in px of a
+// 720px-tall stage and scales with the real stage height. Runtimes (web, Godot) apply these presets.
+export const CharacterFramingSchema = z.enum(["bust", "full"]);
+export type CharacterFraming = z.infer<typeof CharacterFramingSchema>;
+export const CHARACTER_FRAMING_PRESETS: Record<CharacterFraming, { scale: number; offsetY: number }> = {
+  bust: { scale: 1.9, offsetY: 400 },
+  full: { scale: 1, offsetY: 0 }
+};
+
+// Up to 3 characters may share one slot. In a slot, later entries stand closer to the camera
+// (drawn on top, toward the stage center); each layer behind steps outward by stepX (% of stage
+// width) and shrinks by depthScale. While someone speaks, the speaker is lit and pulled to the
+// front and everyone else dims to inactiveBrightness. Runtimes apply this via layoutStageCharacters.
+export const MAX_CHARACTERS_PER_SLOT = 3;
+export const CHARACTER_GROUP_LAYOUT = { stepX: 9, depthScale: 0.94, inactiveBrightness: 0.5 };
+
 export const CharacterAssetSchema = z.object({
   name: z.string().min(1),
   role: z.string().optional(),
   description: z.string().optional(),
   themeColor: z.string().optional(),
+  framing: CharacterFramingSchema.optional(),
   scale: z.number().positive().optional(),
   offsetY: z.number().optional(),
   defaultExpression: z.string().min(1).optional(),
@@ -137,7 +155,9 @@ export type CharacterSlot = z.infer<typeof CharacterSlotSchema>;
 export const CharacterPlacementSchema = z.object({
   id: z.string().min(1),
   expression: z.string().min(1),
-  slot: CharacterSlotSchema.default("center")
+  slot: CharacterSlotSchema.default("center"),
+  /** Mirror the sprite horizontally (e.g. to face right from the left slot). */
+  flip: z.boolean().optional()
 });
 export type CharacterPlacement = z.infer<typeof CharacterPlacementSchema>;
 

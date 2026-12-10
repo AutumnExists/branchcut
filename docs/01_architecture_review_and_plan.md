@@ -52,6 +52,6 @@ BranchCut의 핵심 철학(Single Source of Truth, Macro/Micro 2계층 분리, `
 ## 4. v0.2 확정 데이터 모델 요약
 
 - **챕터 구조 (`graph.json`):** `chapters[]`(`id`, `title`, `summary`, `color`, `position`), `chapterEdges[]`(`id`, `sourceChapterId`, `targetChapterId`, `label`), 각 노드의 `chapterId`
-- **캐릭터·에셋 메타데이터 (`project.json`):** 캐릭터 `role`·`description`·`themeColor`·`scale`·`offsetY`·`defaultExpression`·`expressions`, 배경·컷신 CG·오디오 `label`·`description`·`tags`·`kind`
+- **캐릭터·에셋 메타데이터 (`project.json`):** 캐릭터 `role`·`description`·`themeColor`·`framing`(16:9 무대 구도: `bust` 기본 / `full`)·`scale`·`offsetY`·`defaultExpression`·`expressions`, 배경·컷신 CG·오디오 `label`·`description`·`tags`·`kind`
 - **정수 히든 파라미터 (`project.variables`):** `type: "int"`, `scope: "run"`, 연산 `add`/`sub`/`mul`(항상 `Math.trunc` 버림)/`set`, 정책 `always`/`once_per_run`, 회귀 시 `branchStack[].variablesSnapshot` 및 `MetaSave.branchSnapshots` 자동 복원
 - **데자뷔 재시도 컷신 (`onRetryFromGameOver`):** `ending(game_over)` 우선 적용 → 없으면 복귀 `branch` 설정 적용 (`playMode: "once" | "always"`)

@@ -59,6 +59,8 @@ body,
 .ed-node-external { opacity: .8; border: 2px dashed #67e8f9 !important; filter: grayscale(.5); }
 .ed-node-inbound { display: inline-block; color: #67e8f9; font-size: 10px; margin: 3px 0; }
 .ch-external-tool { position: absolute; z-index: 6; top: 8px; right: 8px; }
+.ed-node-search { position: absolute; z-index: 6; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+.ed-node-search input { width: 260px; padding: 6px 9px; color: #e2e8f0; background: #0f172a; border: 1px solid #475569; border-radius: 6px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 .ch-external-form { width: 300px; margin-top: 6px; padding: 12px; border: 1px solid #475569; border-radius: 7px; background: #111827; box-shadow: 0 8px 20px #0008; }
 .ch-external-form label, .ch-external-form select { display: block; width: 100%; margin-bottom: 9px; }
 .ch-external-form select { margin-top: 4px; padding: 6px; color: #e2e8f0; background: #0f172a; border: 1px solid #475569; }
@@ -352,6 +354,22 @@ body,
   gap: 16px;
 }
 
+/* Beat timeline inside the play preview's debug node panel */
+.ed-inspector-preview {
+  width: auto;
+  margin-top: 12px;
+  padding: 0;
+  border-left: 0;
+  background: transparent;
+  overflow: visible;
+  font-size: 12px;
+}
+
+.ed-beat-card-current {
+  outline: 2px solid #38bdf8;
+  outline-offset: -2px;
+}
+
 .ed-insp-section {
   display: flex;
   flex-direction: column;
@@ -493,6 +511,7 @@ body,
 .ed-icon-mini:disabled { opacity: 0.35; cursor: not-allowed; }
 .ed-subcard select.ed-beat-insert { width: auto; padding: 3px 4px; font-size: 11px; border-radius: 5px; }
 .ed-icon-danger:hover { color: #f87171; border-color: #ef4444; }
+.ed-icon-active { color: #38bdf8; border-color: #38bdf8; background: rgba(56, 189, 248, 0.15); }
 
 .ed-asset-thumb {
   width: 100%;
@@ -1196,9 +1215,12 @@ body,
   gap: 8px;
 }
 
+/* Same 16:9 size container as the player's .bc-stage, so bc-char-* framing renders identically */
 .ed-mini-stage {
   position: relative;
-  height: 156px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  container-type: size;
   border-radius: 10px;
   background: radial-gradient(circle at center, #1e293b 0%, #090c14 100%);
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -1206,12 +1228,6 @@ body,
   display: flex;
   align-items: flex-end;
   justify-content: center;
-}
-
-.ed-mini-stage-char {
-  max-height: 138px;
-  max-width: 90%;
-  object-fit: contain;
 }
 
 .ed-mini-stage-empty {
@@ -1309,6 +1325,33 @@ body,
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.ed-zoomable {
+  cursor: zoom-in;
+}
+
+.ed-zoom-overlay {
+  position: fixed;
+  z-index: 1000;
+  flex-direction: column;
+  gap: 10px;
+  cursor: zoom-out;
+  outline: none;
+}
+
+.ed-zoom-overlay img {
+  max-width: 100%;
+  max-height: calc(100% - 32px);
+  object-fit: contain;
+  /* checkerboard so transparent sprite edges stay visible */
+  background: repeating-conic-gradient(#1e293b 0% 25%, #0f172a 0% 50%) 50% / 20px 20px;
+  border-radius: 8px;
+}
+
+.ed-zoom-caption {
+  color: #e2e8f0;
+  font-size: 13px;
 }
 
 .ed-expr-drop-hint {

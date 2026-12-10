@@ -44,9 +44,11 @@ There is no lint script. CI (`.github/workflows/deploy-manual.yml`) only deploys
 
 **Core is a pure, deterministic engine.** `engine.ts` is the state machine (step/choice/rewind), `variables.ts` the hidden int parameters and condition evaluation, `stage.ts` stage state, `flowchart.ts` the in-game branch map visibility (`???` masking), `storage.ts` a pluggable `SaveStorageAdapter`. Keep core free of DOM/React/Node APIs — the same JSON must play identically on the web runtime and the planned Godot 4 runtime. `conformance/*.conformance.json` are engine-neutral expected-trace fixtures run by `core/src/__tests__/conformance.test.ts`; behavior changes to the engine must keep them passing (or update them deliberately).
 
-**Validation & tree-shaking.** `validator.ts` (8 validators, 16 diagnostic codes) is shared by the editor's validation panel and the exporter; `assets.ts` computes reachable scenes/assets so exports drop unused assets and orphan scenes.
+**Validation & tree-shaking.** `validator.ts` (8 validators, 17 diagnostic codes) is shared by the editor's validation panel and the exporter; `assets.ts` computes reachable scenes/assets so exports drop unused assets and orphan scenes.
 
 **Player (`packages/player`).** `BranchCutPlayer` renders the core engine state (VN text, fullscreen CG, 4-panel cuts), `audio.ts` is a Web Audio engine (including procedural `synth:*` sound ids), `FlowchartModal` is the unlockable in-game branch map, plus a debug HUD used by editor preview. Asset URLs come through an `AssetUrlResolver` prop so editor, dev server and exports can resolve differently.
+
+**Stage framing (framework rule).** BranchCut supports a 16:9 stage only (letterboxed to fit any screen). Characters render as a bust shot by default; `framing: "full"` in a character definition shows the whole sprite (small units). The presets live in core (`CHARACTER_FRAMING_PRESETS`) so every runtime, Godot included, frames identically; `scale`/`offsetY` only fine-tune on top, with `offsetY` in px of a 720px-tall stage. The player and the editor's Characters-tab mini stage share `characterTransform` (player `framing.ts`).
 
 **Editor (`packages/editor`).** Four tabs: Chapter board (`ChapterBoard.tsx`, manual vs auto chapter links, drill-down to chapter detail), Game Flow (React Flow graph + scene timeline inspector, dagre auto-layout in `layout.ts`, preview), Characters, Assets. `App.tsx` owns the bundle state with undo via `useHistory.ts`. Persistence goes through `workspacePlugin.ts`, a Vite dev-server middleware serving a REST API under `/__branchcut/projects/...` that reads/writes `projects/<id>/` on disk; `src/workspaceApi.ts` is its client. So the editor's project management only works under `vite` dev/preview, not as a static build.
 
@@ -59,6 +61,14 @@ There is no lint script. CI (`.github/workflows/deploy-manual.yml`) only deploys
 - Projects are isolated: no asset sharing between `projects/<id>/` folders. All authoring happens inside this repo; nothing here may reference files in an external output folder.
 - Releases are fully standalone exports (web first; `file://` must work). Ship games only via `exportProject`, never by pointing at editor or `projects/` paths.
 - After merging a branch, immediately remove the temporary worktree and the merged temp branch.
+
+## New game project structure (owner decisions)
+
+- Author for the 16:9 stage only (see "Stage framing"). Draw backgrounds and CG for 16:9. Portrait phones are not supported; mobile means landscape.
+- Characters: one standing sprite canvas per expression, `default` required. People and humanoid robots use the default `bust` framing with `scale` 1 / `offsetY` 0. Small units, animals and machines get `framing: "full"`. Calibrate in the editor Characters tab: its 16:9 mini stage uses the player's own `characterTransform`.
+- Game text is localized by BranchCut itself (planned text-ID i18n), never by browser machine translation: the player root is `translate="no"`. Removing it brings back the KO/EN flicker the typewriter effect causes under page translation.
+- After changing `core` types, restart `npm run dev`. The dev server's `workspacePlugin` middleware keeps the old core in memory and its zod parse strips unknown keys, so saving from a stale editor silently drops new fields (this happened with `framing`).
+- `.claude/launch.json` defines `editor` (dev server, :5179) and `export-web` (static server for `exports/toegeun-bulga/web`, :5180) for browser checks. Check mobile layout on an export at 844×390 (landscape phone), not in the editor preview, whose debug HUD crowds small screens.
 
 ## Planned direction (owner decisions, not yet implemented)
 

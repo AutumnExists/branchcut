@@ -1,10 +1,52 @@
-import type {
-  Beat,
-  GraphNode,
-  StageSnapshot,
-  StageState,
-  StoryBundle
+import {
+  CHARACTER_GROUP_LAYOUT,
+  MAX_CHARACTERS_PER_SLOT,
+  type Beat,
+  type CharacterPlacement,
+  type GraphNode,
+  type StageSnapshot,
+  type StageState,
+  type StoryBundle
 } from "./types.js";
+
+export interface StageCharacterLayout {
+  /** Shift from the slot anchor, in % of stage width (+ = right). */
+  offsetX: number;
+  scale: number;
+  zIndex: number;
+  /** false while someone else is speaking: render dimmed. */
+  active: boolean;
+}
+
+/**
+ * Places characters that share a slot one behind another, and lights the speaker.
+ * `speaker` is the speaking character id, or any other speaker name (an off-stage voice dims
+ * everyone); null (narration) keeps everyone lit. Returns one layout per input character, in order.
+ */
+export function layoutStageCharacters(
+  characters: CharacterPlacement[],
+  speaker: string | null
+): StageCharacterLayout[] {
+  const { stepX, depthScale } = CHARACTER_GROUP_LAYOUT;
+  return characters.map((ch, i) => {
+    const group = characters.filter((c) => c.slot === ch.slot);
+    const index = characters.slice(0, i).filter((c) => c.slot === ch.slot).length;
+    const depth = group.length - 1 - index; // layers standing in front of this one
+    const offsetX =
+      ch.slot === "left"
+        ? 0 - depth * stepX // not -depth*stepX: avoids -0
+        : ch.slot === "right"
+        ? depth * stepX
+        : (index - (group.length - 1) / 2) * stepX;
+    const speaking = speaker !== null && ch.id === speaker;
+    return {
+      offsetX,
+      scale: depthScale ** depth,
+      zIndex: index + (speaking ? MAX_CHARACTERS_PER_SLOT : 0),
+      active: speaker === null || speaking
+    };
+  });
+}
 
 export function createEmptyStage(): StageState {
   return {

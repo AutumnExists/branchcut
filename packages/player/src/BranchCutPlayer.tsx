@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BrowserStorageAdapter,
+  CHARACTER_GROUP_LAYOUT,
   createInitialState,
   evaluateBranchChoices,
   getCurrentBeat,
   getImageAssetPath,
+  layoutStageCharacters,
   resolveCharacterExpressionPath,
   step,
   type EngineCommand,
@@ -32,6 +34,7 @@ import { StoryAudioEngine, type AssetUrlResolver } from "./audio.js";
 import { AssetPreloader } from "./preloader.js";
 import { AssetVisual } from "./AssetVisual.js";
 import { FlowchartModal } from "./FlowchartModal.js";
+import { characterTransform } from "./framing.js";
 
 export interface BranchCutPlayerProps {
   bundle: StoryBundle;
@@ -49,10 +52,39 @@ export interface BranchCutPlayerProps {
   showDebugHud?: boolean;
   /** Optional close button handler when embedded inside Editor modal. */
   onClose?: () => void;
+  /**
+   * Editor preview only (needs showDebugHud): renders extra UI, such as a beat editor,
+   * in the debug node panel. When `bundle` changes, the debug step-back history is cleared
+   * and the current scene is replayed to the same beat so the stage matches the edit.
+   */
+  renderNodePanel?: (ctx: NodePanelContext) => React.ReactNode;
   className?: string;
 }
 
+export interface NodePanelContext {
+  nodeId: string;
+  /** Scene being played (the retry variant when one is active), or null outside scenes. */
+  sceneRef: string | null;
+  beatIndex: number;
+}
+
+interface NodeEntry {
+  /** State just before the current scene was entered, and the command that entered it. */
+  from: EngineState;
+  command: EngineCommand;
+}
+
+const sceneKey = (s: EngineState) =>
+  `${s.run.currentNodeId}|${s.run.activeSceneRefOverride ?? ""}`;
+
+function playingSceneRef(bundle: StoryBundle, s: EngineState): string | null {
+  if (s.run.activeSceneRefOverride) return s.run.activeSceneRefOverride;
+  const node = bundle.graph.nodes.find((n) => n.id === s.run.currentNodeId);
+  return node && "sceneRef" in node ? node.sceneRef : null;
+}
+
 const TYPEWRITER_CPS = 48; // characters per second
+const DEBUG_HISTORY_LIMIT = 500; // Backspace step-back depth in debug mode
 
 export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   bundle,
@@ -63,6 +95,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   instantText = false,
   showDebugHud = false,
   onClose,
+  renderNodePanel,
   className = ""
 }) => {
   const storageAdapter = useMemo(
@@ -81,6 +114,8 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   const [revealedChars, setRevealedChars] = useState(0);
   const [lastUnlockToast, setLastUnlockToast] = useState<string | null>(null);
 
+  const entryRef = useRef<NodeEntry | null>(null);
+
   // Initialize state from persisted MetaSave and start immediately
   const [engineState, setEngineState] = useState<EngineState>(() => {
     const savedMeta = storageAdapter.loadMeta(bundle.project.id);
@@ -88,6 +123,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
     const startCmd: EngineCommand = initialNodeId
       ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate: true }
       : { type: "START" };
+    entryRef.current = { from: base, command: startCmd };
     return step(bundle, base, startCmd).state;
   });
 
@@ -168,19 +204,95 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
   const engineStateRef = useRef(engineState);
   engineStateRef.current = engineState;
+  // Debug-only undo stack of earlier engine states (Backspace). Debug edits of params are not steps.
+  const historyRef = useRef<Array<{ state: EngineState; entry: NodeEntry | null }>>([]);
 
   const dispatch = useCallback(
     (command: EngineCommand) => {
       clearWaitTimer();
       audioRef.current?.unlock();
-      const res = step(bundle, engineStateRef.current, command);
+      const prev = engineStateRef.current;
+      const res = step(bundle, prev, command);
+      if (showDebugHud && command.type !== "SET_VARIABLE_DEBUG" && res.state !== prev) {
+        historyRef.current.push({ state: prev, entry: entryRef.current });
+        if (historyRef.current.length > DEBUG_HISTORY_LIMIT) historyRef.current.shift();
+      }
+      if (sceneKey(res.state) !== sceneKey(prev)) {
+        entryRef.current = { from: prev, command };
+      }
       engineStateRef.current = res.state;
       setEngineState(res.state);
       storageAdapter.saveRun(bundle.project.id, res.state.run);
       handleEvents(res.events, dispatch);
     },
-    [bundle, clearWaitTimer, handleEvents, storageAdapter]
+    [bundle, clearWaitTimer, handleEvents, storageAdapter, showDebugHud]
   );
+
+  // Jump to a state without running its events; only the BGM is switched to match.
+  const restoreState = useCallback(
+    (next: EngineState) => {
+      clearWaitTimer();
+      const leftBgm = engineStateRef.current.run.stage.bgm;
+      engineStateRef.current = next;
+      setEngineState(next);
+      storageAdapter.saveRun(bundle.project.id, next.run);
+      const bgm = next.run.stage.bgm;
+      if (bgm !== leftBgm) {
+        const entry = bgm ? bundle.project.assets.audio[bgm] : undefined;
+        if (entry) audioRef.current?.playBgm(entry);
+        else audioRef.current?.stopBgm();
+      }
+    },
+    [bundle, clearWaitTimer, storageAdapter]
+  );
+
+  const stepBack = useCallback(() => {
+    const history = historyRef.current;
+    let prev = history.pop();
+    // skip wait beats: their auto-advance timer is not re-armed on restore
+    while (prev && history.length > 0 && getCurrentBeat(bundle, prev.state)?.type === "wait") {
+      prev = history.pop();
+    }
+    if (!prev) return;
+    entryRef.current = prev.entry;
+    restoreState(prev.state);
+  }, [bundle, restoreState]);
+
+  // Editor preview: a bundle edit invalidates the step-back history, and the stage of the
+  // current scene is rebuilt by replaying it from its entry to the same beat.
+  const prevBundleRef = useRef(bundle);
+  useEffect(() => {
+    const oldBundle = prevBundleRef.current;
+    prevBundleRef.current = bundle;
+    if (oldBundle === bundle || !showDebugHud) return;
+    if (oldBundle.project.id !== bundle.project.id) return; // re-init effect below handles it
+    historyRef.current = [];
+    const cur = engineStateRef.current;
+    const entry = entryRef.current;
+    const ref = playingSceneRef(oldBundle, cur);
+    if (cur.run.phase !== "playing_scene" || !entry || !ref) return;
+    const oldBeats = oldBundle.scenes[ref]?.beats ?? [];
+    const newBeats = bundle.scenes[ref]?.beats ?? [];
+    if (oldBeats === newBeats) return;
+    // Beats have no ids; edits keep untouched beat objects, so follow the current one by identity.
+    const curBeat = oldBeats[cur.run.currentBeatIndex];
+    const moved = curBeat ? newBeats.indexOf(curBeat) : -1;
+    const target = moved >= 0 ? moved : Math.min(cur.run.currentBeatIndex, newBeats.length - 1);
+    if (target < 0) return;
+    let s = step(bundle, entry.from, entry.command).state;
+    while (
+      sceneKey(s) === sceneKey(cur) &&
+      s.run.phase === "playing_scene" &&
+      s.run.currentBeatIndex < target
+    ) {
+      const next = step(bundle, s, { type: "ADVANCE" }).state;
+      if (next === s) break;
+      s = next;
+    }
+    if (sceneKey(s) !== sceneKey(cur) || s.run.currentBeatIndex !== target) return;
+    // keep params tweaked in the debug HUD and meta gained since the scene was entered
+    restoreState({ ...s, meta: cur.meta, run: { ...s.run, variables: cur.run.variables } });
+  }, [bundle, showDebugHud, restoreState]);
 
   // Re-initialize when bundle or initialNodeId changes (e.g. editor preview)
   const prevInitKeyRef = useRef(`${bundle.project.id}:${initialNodeId ?? ""}`);
@@ -188,6 +300,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
     const key = `${bundle.project.id}:${initialNodeId ?? ""}`;
     if (prevInitKeyRef.current === key) return;
     prevInitKeyRef.current = key;
+    historyRef.current = [];
     clearWaitTimer();
     const savedMeta = storageAdapter.loadMeta(bundle.project.id);
     const base = createInitialState(bundle, savedMeta);
@@ -195,6 +308,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
       ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate: true }
       : { type: "START" };
     const res = step(bundle, base, cmd);
+    entryRef.current = { from: base, command: cmd };
     setEngineState(res.state);
     handleEvents(res.events, dispatch);
   }, [bundle, initialNodeId, clearWaitTimer, storageAdapter, handleEvents, dispatch]);
@@ -266,8 +380,15 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
+      // keys on the debug node panel's own controls (editor beat timeline) are not game input
+      if (e.target instanceof Element && e.target.closest(".bc-node-info")) return;
       if (e.key === "Escape" && flowchartOpen) {
         setFlowchartOpen(false);
+        return;
+      }
+      if (e.key === "Backspace" && showDebugHud && !flowchartOpen) {
+        e.preventDefault();
+        stepBack();
         return;
       }
       if ((e.key === " " || e.key === "Enter") && engineState.run.phase === "playing_scene") {
@@ -299,7 +420,9 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
     ignoreUnlockGate,
     currentNode,
     handleStageAdvance,
-    dispatch
+    dispatch,
+    showDebugHud,
+    stepBack
   ]);
 
   const resolveBgUrl = (bgId: string | null): string | null => {
@@ -351,6 +474,17 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
   const speakerInfo = resolveSpeakerInfo();
 
+  // Speaker focus: a character id, or a non-character speaker name (an off-stage voice dims everyone).
+  const speakerKey =
+    engineState.run.phase === "playing_scene" && currentBeat?.type === "vn"
+      ? currentBeat.speakerCharacterId ??
+        Object.entries(bundle.project.assets.characters).find(
+          ([, c]) => c.name === currentBeat.speaker
+        )?.[0] ??
+        (currentBeat.speaker?.trim() || null)
+      : null;
+  const charLayouts = layoutStageCharacters(engineState.run.stage.characters, speakerKey);
+
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -385,7 +519,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
               type="button"
               className={`bc-hud-btn ${debugHudExpanded ? "bc-hud-btn-debug-on" : ""}`}
               onClick={() => setDebugHudExpanded((v) => !v)}
-              title="히든 파라미터 디버그 HUD 토글"
+              title="디버그 HUD 토글 (히든 파라미터 · 현재 노드 정보) · Backspace: 이전 단계로"
             >
               <SlidersHorizontal size={14} />
               <span>디버그 HUD</span>
@@ -518,7 +652,9 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         </div>
       )}
 
+      <div className="bc-body">
       {/* Main Stage */}
+      <div className="bc-stage-frame">
       <main
         className={`bc-stage ${transitionClass}`}
         onAnimationEnd={() => setActiveTransition("none")}
@@ -542,14 +678,20 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         {/* Character Layer (visible during VN & Branch Choice) */}
         {(currentBeat?.type !== "cutscene" || engineState.run.phase !== "playing_scene") && (
           <div className="bc-layer-chars">
-            {engineState.run.stage.characters.map((ch) => {
+            {engineState.run.stage.characters.map((ch, i) => {
               const charDef = bundle.project.assets.characters[ch.id];
-              const scale = charDef?.scale ?? 1;
-              const offsetY = charDef?.offsetY ?? 0;
+              const layout = charLayouts[i]!;
               return (
                 <div
                   key={`${ch.id}-${ch.slot}`}
-                  className={`bc-char-slot bc-char-${ch.slot}`}
+                  className={`bc-char-slot bc-char-${ch.slot}${layout.active ? "" : " bc-char-dim"}`}
+                  style={{
+                    transform: `translateX(${layout.offsetX}cqw) scale(${layout.scale})`,
+                    zIndex: layout.zIndex,
+                    filter: layout.active
+                      ? undefined
+                      : `brightness(${CHARACTER_GROUP_LAYOUT.inactiveBrightness})`
+                  }}
                 >
                   <AssetVisual
                     src={resolveCharUrl(ch.id, ch.expression)}
@@ -558,7 +700,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     kind="character"
                     className="bc-char-img"
                     style={{
-                      transform: `translateY(${offsetY}px) scale(${scale})`,
+                      transform: characterTransform(charDef, ch.flip),
                       transformOrigin: "bottom center"
                     }}
                   />
@@ -851,6 +993,121 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
           </div>
         )}
       </main>
+      </div>
+
+      {/* Editor Preview Only: current node info, toggled with the Debug HUD */}
+      {showDebugHud && debugHudExpanded && (
+        <aside
+          className={`bc-node-info ${renderNodePanel ? "bc-node-info-wide" : ""}`}
+          aria-label="현재 노드 정보"
+        >
+          <span className="bc-debug-label">NODE</span>
+          {currentNode ? (
+            <dl className="bc-node-info-list">
+              <dt>id</dt>
+              <dd className="bc-mono">{currentNode.id}</dd>
+              <dt>type</dt>
+              <dd>{currentNode.type}</dd>
+              <dt>title</dt>
+              <dd>{currentNode.title}</dd>
+              {currentNode.chapterId && (
+                <>
+                  <dt>chapter</dt>
+                  <dd>
+                    {bundle.graph.chapters?.find((c) => c.id === currentNode.chapterId)?.title ??
+                      currentNode.chapterId}
+                  </dd>
+                </>
+              )}
+              <dt>phase</dt>
+              <dd>{engineState.run.phase}</dd>
+              {(() => {
+                const sceneRef =
+                  engineState.run.activeSceneRefOverride ??
+                  ("sceneRef" in currentNode ? currentNode.sceneRef : undefined);
+                if (!sceneRef) return null;
+                const beatCount = bundle.scenes[sceneRef]?.beats.length ?? 0;
+                return (
+                  <>
+                    <dt>scene</dt>
+                    <dd className="bc-mono">
+                      {sceneRef}
+                      {engineState.run.activeSceneRefOverride ? " ↺" : ""}
+                    </dd>
+                    <dt>beat</dt>
+                    <dd>
+                      {Math.min(engineState.run.currentBeatIndex + 1, beatCount)} / {beatCount}
+                      {currentBeat &&
+                        ` · ${currentBeat.type}${
+                          currentBeat.type === "cutscene" ? `:${currentBeat.mode}` : ""
+                        }`}
+                      {currentBeat?.type === "cutscene" &&
+                        currentBeat.mode === "panel_sequence" &&
+                        ` · panel ${engineState.run.currentSubStepIndex + 1}`}
+                    </dd>
+                  </>
+                );
+              })()}
+              {speakerKey && (
+                <>
+                  <dt>speaker</dt>
+                  <dd className="bc-mono">{speakerKey}</dd>
+                </>
+              )}
+              <dt>bg</dt>
+              <dd className="bc-mono">{engineState.run.stage.bg ?? "—"}</dd>
+              <dt>bgm</dt>
+              <dd className="bc-mono">{engineState.run.stage.bgm ?? "—"}</dd>
+              <dt>cast</dt>
+              <dd>
+                {engineState.run.stage.characters.length === 0
+                  ? "—"
+                  : engineState.run.stage.characters.map((ch, i) => (
+                      <div
+                        key={`${ch.id}-${i}`}
+                        className={`bc-mono ${charLayouts[i]?.active ? "" : "bc-node-info-dim"}`}
+                      >
+                        {ch.slot} · {ch.id}:{ch.expression}
+                        {ch.flip ? " ⇋" : ""}
+                      </div>
+                    ))}
+              </dd>
+              <dt>next</dt>
+              <dd>
+                {(currentNode.type === "scene"
+                  ? [["", currentNode.nextNodeId] as const]
+                  : currentNode.type === "branch"
+                  ? currentNode.choices.map((c) => [c.text, c.targetNodeId] as const)
+                  : currentNode.type === "condition"
+                  ? [
+                      ...currentNode.rules.map((r) => [r.label ?? r.id, r.targetNodeId] as const),
+                      ["default", currentNode.defaultTargetNodeId] as const
+                    ]
+                  : []
+                ).map(([label, target], i) => (
+                  <div key={`${target}-${i}`} className="bc-mono" title={label}>
+                    → {target}
+                  </div>
+                ))}
+                {currentNode.type === "ending" && `${currentNode.endingType} · ${currentNode.endingCode}`}
+              </dd>
+            </dl>
+          ) : (
+            <span className="bc-debug-empty">노드 없음</span>
+          )}
+          {renderNodePanel &&
+            currentNode &&
+            renderNodePanel({
+              nodeId: currentNode.id,
+              sceneRef:
+                engineState.run.phase === "playing_scene"
+                  ? playingSceneRef(bundle, engineState)
+                  : null,
+              beatIndex: engineState.run.currentBeatIndex
+            })}
+        </aside>
+      )}
+      </div>
 
       {/* In-Game Flowchart Modal */}
       {flowchartOpen && (

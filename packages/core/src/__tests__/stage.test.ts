@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  layoutStageCharacters,
   createEmptyStage,
   mergeStageSnapshot,
   reduceStageWithBeat,
@@ -91,5 +92,31 @@ describe("@branchcut/core stage reducer & static snapshot resolver", () => {
     expect(atB2.bg).toBe("bg_2");
     expect(atB2.bgm).toBe("bgm_override");
     expect(atB2.characters).toEqual([{ id: "mina", expression: "panic", slot: "left" }]);
+  });
+});
+
+describe("layoutStageCharacters", () => {
+  const cast = [
+    { id: "park", expression: "scared", slot: "left" as const },
+    { id: "miyu", expression: "damaged", slot: "left" as const },
+    { id: "bot", expression: "alert", slot: "right" as const }
+  ];
+
+  it("stacks a shared slot: later entry in front toward center, earlier one behind and outward", () => {
+    const [park, miyu, bot] = layoutStageCharacters(cast, null);
+    expect(miyu).toMatchObject({ offsetX: 0, scale: 1, active: true });
+    expect(park!.offsetX).toBeLessThan(0);
+    expect(park!.scale).toBeLessThan(1);
+    expect(park!.zIndex).toBeLessThan(miyu!.zIndex);
+    expect(bot).toMatchObject({ offsetX: 0, scale: 1, active: true });
+  });
+
+  it("lights only the speaker and pulls them to the front; an off-stage voice dims everyone", () => {
+    const [park, miyu, bot] = layoutStageCharacters(cast, "park");
+    expect(park!.active).toBe(true);
+    expect(park!.zIndex).toBeGreaterThan(miyu!.zIndex);
+    expect(miyu!.active).toBe(false);
+    expect(bot!.active).toBe(false);
+    expect(layoutStageCharacters(cast, "화면").every((l) => !l.active)).toBe(true);
   });
 });

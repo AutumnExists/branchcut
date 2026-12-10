@@ -4,7 +4,7 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  min-height: 520px;
+  min-height: min(520px, 100dvh); /* fallback for height-less parents, but never taller than a phone screen */
   background: #090c14;
   color: #f1f5f9;
   font-family: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -84,9 +84,30 @@
   cursor: not-allowed;
 }
 
+/* Letterbox: the stage is always the largest 16:9 box that fits */
+.bc-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.bc-stage-frame {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  background: #000;
+}
+
 .bc-stage {
   position: relative;
-  flex: 1;
+  flex: none;
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  container-type: size;
   overflow: hidden;
   cursor: pointer;
   background: #090c14;
@@ -122,7 +143,8 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  transition: transform 0.25s ease, opacity 0.25s ease;
+  transform-origin: bottom center;
+  transition: transform 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
 }
 
 .bc-char-left { left: 8%; width: 32%; }
@@ -193,6 +215,14 @@
   font-size: 12px;
   color: #94a3b8;
   font-weight: 600;
+}
+
+/* Short screens (landscape phones): keep the dialogue box from covering half the stage */
+@media (max-height: 500px) {
+  .bc-dialogue-wrap { bottom: 8px; padding: 0 12px; }
+  .bc-dialogue-box { min-height: 0; padding: 16px 18px 8px; }
+  .bc-dialogue-text { font-size: 15px; line-height: 1.5; }
+  .bc-dialogue-footer { margin-top: 4px; }
 }
 
 /* Cutscenes */
@@ -860,6 +890,47 @@
 .bc-debug-empty {
   font-size: 11px;
   color: #94a3b8;
+}
+
+/* Editor preview: current node info, right of the stage */
+.bc-node-info {
+  flex: none;
+  width: 240px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: rgba(9, 14, 28, 0.96);
+  border-left: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 11px;
+  user-select: text;
+}
+
+.bc-node-info-wide {
+  width: 380px;
+}
+
+.bc-node-info-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 8px 0 0;
+}
+
+.bc-node-info-list dt {
+  color: #94a3b8;
+}
+
+.bc-node-info-list dd {
+  margin: 0;
+  color: #e2e8f0;
+  overflow-wrap: anywhere;
+}
+
+.bc-mono {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+.bc-node-info-dim {
+  opacity: 0.45;
 }
 
 .bc-debug-items {

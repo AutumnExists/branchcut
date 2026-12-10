@@ -411,7 +411,7 @@
             </div>
             <div class="pillar">
               <strong>3. 등장 인물</strong>
-              <span>역할(role)·설명(description) · 7:10 미니 스테이지 · default+프리셋5+커스텀 일괄 드래그 · 참조 무결성 3단 방어</span>
+              <span>역할(role)·설명(description) · 16:9 미니 스테이지 · default+프리셋5+커스텀 일괄 드래그 · 참조 무결성 3단 방어</span>
             </div>
             <div class="pillar">
               <strong>4. 컷신 에셋</strong>
@@ -624,7 +624,7 @@ npm run dev</code></pre>
             <label class="step-check"><input type="checkbox" class="tut-check" data-step="3" /> Step 3. 3. 등장 인물 &amp; 4. 컷신 에셋 등록 (3분)</label>
             <span class="eyebrow" style="margin:0;">3·4번 최상위 탭</span>
           </div>
-          <p style="margin:0; font-size:14px; color:var(--text-muted);"><code>등장 인물</code>에서 <code>yujin</code>(역할·설명·7:10 미니 스테이지·표정 3종 일괄 드래그)을 등록하고, <code>컷신 에셋</code>에서 배경·4컷 CG·<code>synth:*</code> 오디오와 용도/연출 메모를 채웁니다.</p>
+          <p style="margin:0; font-size:14px; color:var(--text-muted);"><code>등장 인물</code>에서 <code>yujin</code>(역할·설명·16:9 미니 스테이지·표정 3종 일괄 드래그)을 등록하고, <code>컷신 에셋</code>에서 배경·4컷 CG·<code>synth:*</code> 오디오와 용도/연출 메모를 채웁니다.</p>
         </div>
 
         <div class="step-item">
@@ -1066,10 +1066,10 @@ npm run export -- &lt;project-id&gt; --zip</code></pre>
       {
         file: "06-characters-tab.png",
         title: "06. 3. 등장 인물 최상위 탭",
-        desc: "캐릭터의 역할(role), 설정 메모(description), 이름표 색상, 크기/높이 보정 7:10 미니 스테이지, 표정 일괄 드래그 매핑을 전담합니다.",
+        desc: "캐릭터의 역할(role), 설정 메모(description), 이름표 색상, 크기/높이 보정 16:9 미니 스테이지, 표정 일괄 드래그 매핑을 전담합니다.",
         pins: [
           { x: 42, y: 42, label: "역할 & 캐릭터 설명/설정 메모", text: "기획·작화·연출 팀이 함께 참고할 역할(role)과 캐릭터 설정 메모(description)를 JSON에 직접 보관합니다." },
-          { x: 91, y: 36, label: "7:10 미니 스테이지", text: "기본 크기(scale)·높이 보정(offsetY)·이름표 색상을 실제 무대 비율로 즉시 미리봅니다." },
+          { x: 91, y: 36, label: "16:9 미니 스테이지", text: "무대 구도(상반신/전신)·기본 크기(scale)·높이 보정(offsetY)·이름표 색상을 실제 16:9 무대와 같은 렌더링으로 즉시 미리봅니다." },
           { x: 45, y: 76, label: "표정 일괄 드래그 & 6종+커스텀 슬롯", text: "yujin_default.png, yujin_panic.png 등을 한꺼번에 끌어다 놓으면 파일명 규칙으로 슬롯에 자동 배치됩니다." }
         ]
       },

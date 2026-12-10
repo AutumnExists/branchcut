@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   getAudioAssetKind,
   getAudioAssetLabel,
@@ -43,7 +43,8 @@ import {
   FolderKanban,
   Zap,
   RotateCcw,
-  SlidersHorizontal
+  SlidersHorizontal,
+  FlipHorizontal2
 } from "lucide-react";
 import {
   VisualAssetPicker,
@@ -66,6 +67,8 @@ export interface InspectorProps {
   readOnly?: boolean;
   onNavigateChapter?: (id: string) => void;
   onNavigateNode?: (chapterId: string, nodeId: string) => void;
+  /** Play preview: show only the beat timeline of this scene, highlighting the playing beat. */
+  previewBeat?: { sceneRef: string; index: number };
 }
 
 const TRANSITIONS: TransitionType[] = ["none", "fade", "flash", "shake", "wipe_left"];
@@ -99,12 +102,19 @@ export const Inspector: React.FC<InspectorProps> = ({
   onOpenAssetLibrary,
   readOnly = false,
   onNavigateChapter,
-  onNavigateNode
+  onNavigateNode,
+  previewBeat
 }) => {
   const selectedNode: GraphNode | null = useMemo(
     () => bundle.graph.nodes.find((n) => n.id === selectedNodeId) ?? null,
     [bundle.graph.nodes, selectedNodeId]
   );
+  const beatListRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    beatListRef.current
+      ?.querySelector(".ed-beat-card-current")
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [previewBeat?.sceneRef, previewBeat?.index]);
   const [timelineTargetState, setTimelineTargetState] = useState<{
     nodeId: string;
     target: "main" | "retry";
@@ -551,6 +561,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                     />
                     <select
                       aria-label="등장 위치"
+                      title="한 위치에 최대 3명. 목록에서 아래쪽 인물일수록 앞에 섭니다. 말하는 인물만 밝게 표시됩니다."
                       value={ch.slot}
                       onChange={(e) =>
                         onChange(
@@ -568,6 +579,22 @@ export const Inspector: React.FC<InspectorProps> = ({
                         </option>
                       ))}
                     </select>
+                    <button
+                      type="button"
+                      className={`ed-icon-mini${ch.flip ? " ed-icon-active" : ""}`}
+                      title="좌우 반전"
+                      aria-label="좌우 반전"
+                      aria-pressed={Boolean(ch.flip)}
+                      onClick={() =>
+                        onChange(
+                          characters.map((item, j) =>
+                            j === cIdx ? { ...item, flip: !item.flip || undefined } : item
+                          )
+                        )
+                      }
+                    >
+                      <FlipHorizontal2 size={12} />
+                    </button>
                     <button
                       type="button"
                       className="ed-icon-mini ed-icon-danger"
@@ -731,8 +758,9 @@ export const Inspector: React.FC<InspectorProps> = ({
       ? selectedNode.onRetryFromGameOver.sceneRef
       : null;
   const retrySceneEditable = !!(retrySceneRef && bundle.scenes[retrySceneRef]);
-  const activeSceneRef =
-    selectedNode.type === "scene" || selectedNode.type === "ending"
+  const activeSceneRef = previewBeat
+    ? previewBeat.sceneRef
+    : selectedNode.type === "scene" || selectedNode.type === "ending"
       ? timelineTarget === "retry" && retrySceneEditable
         ? retrySceneRef!
         : selectedNode.sceneRef
@@ -846,7 +874,8 @@ export const Inspector: React.FC<InspectorProps> = ({
   ));
 
   return (
-    <aside className="ed-inspector">
+    <aside className={`ed-inspector ${previewBeat ? "ed-inspector-preview" : ""}`}>
+      {!previewBeat && <>
       {selectedNode.chapterId && bundle.graph.nodes.some((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)) && <div className="ed-insp-section"><h3>{english ? "Incoming from another chapter" : "다른 챕터에서 진입"}</h3>{bundle.graph.nodes.filter((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)).map((source) => <button key={source.id} className="ed-btn ch-link" onClick={() => source.chapterId && onNavigateNode?.(source.chapterId, source.id)}>{bundle.graph.chapters?.find((ch) => ch.id === source.chapterId)?.title}: {source.title}</button>)}</div>}
       {/* Node Header */}
       <div className="ed-insp-section">
@@ -1678,6 +1707,8 @@ export const Inspector: React.FC<InspectorProps> = ({
         </>
       )}
 
+      </>}
+
       {/* Scene / Ending Beat Timeline Editor */}
       {activeSceneRef && activeScene && (
         <div className="ed-insp-section">
@@ -1696,7 +1727,7 @@ export const Inspector: React.FC<InspectorProps> = ({
               />
             </span>
           </div>
-          {retrySceneEditable && (
+          {retrySceneEditable && !previewBeat && (
             <div className="ed-retry-timeline-switch">
               <button
                 type="button"
@@ -1735,9 +1766,14 @@ export const Inspector: React.FC<InspectorProps> = ({
             </button>
           </div>
 
-          <div className="ed-beat-list">
+          <div className="ed-beat-list" ref={beatListRef}>
             {activeScene.beats.map((beat, idx) => (
-              <div key={idx} className="ed-subcard ed-beat-card">
+              <div
+                key={idx}
+                className={`ed-subcard ed-beat-card ${
+                  previewBeat?.index === idx ? "ed-beat-card-current" : ""
+                }`}
+              >
                 <div className="ed-subcard-row">
                   <span className="ed-chip">
                     #{idx + 1}{" "}

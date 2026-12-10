@@ -10,7 +10,8 @@ import {
   type Node,
   type NodeChange,
   type NodeTypes,
-  type OnNodeDrag
+  type OnNodeDrag,
+  type ReactFlowInstance
 } from "@xyflow/react";
 import {
   detectBackEdgeIds,
@@ -108,6 +109,9 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"chapters" | "game" | "characters" | "assets">("chapters");
   const [currentChapterId, setCurrentChapterId] = useState<string | null>(null);
   const [externalLinkOpen, setExternalLinkOpen] = useState(false);
+  const [rfInstance, setRfInstance] = useState<ReactFlowInstance<Node<StoryNodeData>, Edge> | null>(null);
+  const [nodeSearch, setNodeSearch] = useState("");
+  const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
   const [externalSource, setExternalSource] = useState("");
   const [externalTarget, setExternalTarget] = useState("");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
@@ -308,6 +312,17 @@ export const App: React.FC = () => {
       };
     });
   }, [bundle, dragPositions, issueCountsByNode, selectedNodeId, currentChapterId, english]);
+
+  // Search by ID: once the node is on the canvas (its chapter may have just switched), pan to it.
+  useEffect(() => {
+    if (!focusNodeId || !rfInstance || !rfNodes.some((n) => n.id === focusNodeId)) return;
+    const id = focusNodeId;
+    setFocusNodeId(null);
+    // next frame: a node rendered by a chapter switch is measured only after paint
+    requestAnimationFrame(() => {
+      void rfInstance.fitView({ nodes: [{ id }], duration: 400, maxZoom: 1.2 });
+    });
+  }, [focusNodeId, rfInstance, rfNodes]);
 
   const rfEdges: Edge[] = useMemo(() => {
     const edges: Edge[] = [];
@@ -815,10 +830,45 @@ export const App: React.FC = () => {
         {currentChapterId && <div className="ch-breadcrumb"><button onClick={() => { setCurrentChapterId(null); setActiveTab("chapters"); }}>{english ? "← Chapters" : "← 챕터 설정"}</button><select value={currentChapterId} onChange={(e) => { setCurrentChapterId(e.target.value); setSelectedNodeId(null); }}>{bundle.graph.chapters?.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></div>}
         <div className="ed-canvas-wrap">
           {currentChapterId && <div className="ch-external-tool"><button className="ed-btn" onClick={() => setExternalLinkOpen((open) => !open)}>{english ? "+ Reference Another Chapter" : "+ 다른 챕터 노드 참조"}</button>{externalLinkOpen && <div className="ch-external-form"><label>{english ? "Source output" : "연결 출발점"}<select value={externalSource} onChange={(e) => setExternalSource(e.target.value)}><option value="">{english ? "Choose source and output" : "출발 노드와 출력을 선택"}</option>{bundle.graph.nodes.filter((node) => node.chapterId === currentChapterId).flatMap((node) => node.type === "scene" ? [{ value: `${node.id}|next`, label: `${node.title} → 다음` }] : node.type === "branch" ? node.choices.map((choice) => ({ value: `${node.id}|${choice.id}`, label: `${node.title} → ${choice.text}` })) : node.type === "condition" ? [...node.rules.map((rule) => ({ value: `${node.id}|${rule.id}`, label: `${node.title} → ${rule.label ?? rule.id}` })), { value: `${node.id}|default`, label: `${node.title} → 기본` }] : []).map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label>{english ? "Target node" : "대상 노드"}<select value={externalTarget} onChange={(e) => setExternalTarget(e.target.value)}><option value="">{english ? "Choose another chapter node" : "다른 챕터의 노드를 선택"}</option>{bundle.graph.chapters?.filter((chapter) => chapter.id !== currentChapterId).map((chapter) => <optgroup key={chapter.id} label={chapter.title}>{bundle.graph.nodes.filter((node) => node.chapterId === chapter.id).map((node) => <option key={node.id} value={node.id}>{node.title} ({node.id})</option>)}</optgroup>)}</select></label><button className="ed-btn ed-btn-primary" disabled={!externalSource || !externalTarget} onClick={() => { const [source, sourceHandle] = externalSource.split("|"); handleConnect({ source: source!, sourceHandle: sourceHandle!, target: externalTarget, targetHandle: null }); setExternalLinkOpen(false); setExternalSource(""); setExternalTarget(""); }}>{english ? "Connect" : "연결"}</button></div>}</div>}
+          <form
+            className="ed-node-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const id = nodeSearch.trim();
+              const target = bundle.graph.nodes.find((n) => n.id === id);
+              if (!target) {
+                flashToast(english ? `No node with ID '${id}'.` : `'${id}' ID의 노드가 없습니다.`);
+                return;
+              }
+              if (currentChapterId && target.chapterId !== currentChapterId) {
+                setCurrentChapterId(target.chapterId ?? null);
+              }
+              setSelectedNodeId(target.id);
+              setFocusNodeId(target.id);
+            }}
+          >
+            <input
+              type="search"
+              list="ed-node-ids"
+              aria-label={english ? "Search by ID" : "노드 ID로 찾기"}
+              placeholder={english ? "Search by ID" : "노드 ID로 찾기"}
+              value={nodeSearch}
+              onChange={(e) => setNodeSearch(e.target.value)}
+            />
+            <datalist id="ed-node-ids">
+              {bundle.graph.nodes.map((n) => (
+                <option key={n.id} value={n.id} />
+              ))}
+            </datalist>
+            <button type="submit" className="ed-btn" disabled={!nodeSearch.trim()}>
+              {english ? "Go" : "이동"}
+            </button>
+          </form>
           <ReactFlow
             nodes={rfNodes}
             edges={rfEdges}
             nodeTypes={nodeTypes}
+            onInit={setRfInstance}
             fitView
             fitViewOptions={{ padding: 0.2 }}
             onNodeClick={(_e, node) => setSelectedNodeId(node.id)}
@@ -937,6 +987,19 @@ export const App: React.FC = () => {
               showDebugHud={true}
               resolveAssetUrl={resolveAssetUrl}
               storage={previewStorage}
+              renderNodePanel={({ nodeId, sceneRef, beatIndex }) =>
+                sceneRef && (
+                  <Inspector
+                    bundle={bundle}
+                    selectedNodeId={nodeId}
+                    resolveAssetUrl={resolveAssetUrl}
+                    onUpdateBundle={commit}
+                    onDeleteNode={() => {}}
+                    onOpenAssetLibrary={(req) => setAssetLibraryReq(req)}
+                    previewBeat={{ sceneRef, index: beatIndex }}
+                  />
+                )
+              }
               onClose={() => setPreviewConfig((p) => ({ ...p, open: false }))}
             />
           </div>

@@ -1,4 +1,11 @@
-import type { GraphNode, ParameterCondition, ParameterEffect, StoryBundle } from "./types.js";
+import {
+  MAX_CHARACTERS_PER_SLOT,
+  type CharacterPlacement,
+  type GraphNode,
+  type ParameterCondition,
+  type ParameterEffect,
+  type StoryBundle
+} from "./types.js";
 
 export type ValidationSeverity = "error" | "warning";
 
@@ -18,7 +25,8 @@ export type ValidationCode =
   | "UNBRANCHED_GAME_OVER"
   | "ALL_CHOICES_CONDITIONAL"
   | "EMPTY_SCENE"
-  | "EMPTY_PANEL_SEQUENCE";
+  | "EMPTY_PANEL_SEQUENCE"
+  | "SLOT_OVERCROWDED";
 
 export interface ValidationIssue {
   severity: ValidationSeverity;
@@ -130,10 +138,21 @@ export function validateBundle(bundle: StoryBundle): ValidationResult {
   };
 
   const checkCharacters = (
-    chars: { id: string; expression: string }[] | undefined,
+    chars: CharacterPlacement[] | undefined,
     ctx: Partial<ValidationIssue>
   ) => {
     if (!chars) return;
+    for (const slot of ["left", "center", "right"] as const) {
+      const count = chars.filter((c) => c.slot === slot).length;
+      if (count > MAX_CHARACTERS_PER_SLOT) {
+        issues.push({
+          severity: "warning",
+          code: "SLOT_OVERCROWDED",
+          ...ctx,
+          message: `${count} characters share the '${slot}' slot (max ${MAX_CHARACTERS_PER_SLOT}).`
+        });
+      }
+    }
     for (const c of chars) {
       const charDef = assets.characters[c.id];
       if (!charDef) {

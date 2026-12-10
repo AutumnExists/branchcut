@@ -4,7 +4,7 @@ import React from "react";
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryStorageAdapter, migrateBundle } from "@branchcut/core";
-import { BranchCutPlayer } from "../BranchCutPlayer.js";
+import { BranchCutPlayer, type NodePanelContext } from "../BranchCutPlayer.js";
 
 function loadDemoBundle() {
   const sampleDir = path.resolve(__dirname, "../../../../samples/demo-escape");
@@ -164,7 +164,113 @@ describe("@branchcut/player integration (demo-escape v0.2)", () => {
 
     const charImg = document.querySelector(".bc-char-img") as HTMLImageElement;
     expect(charImg.getAttribute("src")).toContain("mina_neutral.svg");
-    expect(charImg.style.transform).toBe("translateY(-24px) scale(1.25)");
+    // bust preset (1.9x, +400) by default, character scale/offsetY on top
+    expect(charImg.style.transform).toBe("translateY(calc(376 * 100cqh / 720)) scale(2.375)");
+  });
+
+  it("dims non-speakers in a shared slot and shows current node info in the debug HUD", () => {
+    const bundle = loadDemoBundle();
+    bundle.project.assets.characters.rival = { ...bundle.project.assets.characters.mina!, name: "라이벌" };
+    bundle.scenes["scenes/intro_quake.json"]!.beats[0] = {
+      type: "vn",
+      bg: "bg_hallway_smoke",
+      speakerCharacterId: "mina",
+      characters: [
+        { id: "rival", expression: "default", slot: "left" },
+        { id: "mina", expression: "default", slot: "left" }
+      ],
+      text: "둘이 한쪽에"
+    };
+
+    render(
+      <BranchCutPlayer
+        bundle={bundle}
+        storage={new MemoryStorageAdapter()}
+        instantText={true}
+        showDebugHud={true}
+      />
+    );
+
+    const slots = Array.from(document.querySelectorAll(".bc-char-slot")) as HTMLElement[];
+    expect(slots).toHaveLength(2);
+    expect(slots[0]).toHaveClass("bc-char-dim"); // rival: listening, behind
+    expect(slots[1]).not.toHaveClass("bc-char-dim"); // mina: speaking, in front
+    expect(slots[0]!.style.transform).toContain("translateX(-9cqw)");
+
+    const info = screen.getByLabelText("현재 노드 정보");
+    expect(info).toHaveTextContent(bundle.graph.startNodeId);
+    fireEvent.click(screen.getByRole("button", { name: /디버그 HUD/ }));
+    expect(screen.queryByLabelText("현재 노드 정보")).toBeNull();
+  });
+
+  it("steps back with Backspace only in debug mode", () => {
+    const bundle = loadDemoBundle();
+    const beats = bundle.scenes["scenes/intro_quake.json"]!.beats;
+    beats[0] = { type: "vn", bg: "bg_hallway_smoke", text: "첫 번째 줄" };
+    beats[1] = { type: "vn", text: "두 번째 줄" };
+
+    const { unmount } = render(
+      <BranchCutPlayer bundle={bundle} storage={new MemoryStorageAdapter()} instantText={true} showDebugHud={true} />
+    );
+    fireEvent.keyDown(window, { key: " " });
+    expect(screen.getByText("두 번째 줄")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Backspace" });
+    expect(screen.getByText("첫 번째 줄")).toBeInTheDocument();
+    unmount();
+
+    render(<BranchCutPlayer bundle={bundle} storage={new MemoryStorageAdapter()} instantText={true} />);
+    fireEvent.keyDown(window, { key: " " });
+    fireEvent.keyDown(window, { key: "Backspace" });
+    expect(screen.getByText("두 번째 줄")).toBeInTheDocument();
+  });
+
+  it("follows the playing beat and rebuilds the stage when the bundle is edited mid-play", () => {
+    const bundle = loadDemoBundle();
+    const ref = "scenes/intro_quake.json";
+    const a = { type: "vn", bg: "bg_hallway_smoke", text: "첫 번째 줄" } as const;
+    const b = { type: "vn", text: "두 번째 줄" } as const;
+    bundle.scenes[ref]!.beats = [a, b];
+    const otherBg = Object.keys(bundle.project.assets.backgrounds).find(
+      (id) => id !== "bg_hallway_smoke"
+    )!;
+    const ctxs: NodePanelContext[] = [];
+    const props = {
+      storage: new MemoryStorageAdapter(),
+      instantText: true,
+      showDebugHud: true,
+      renderNodePanel: (ctx: NodePanelContext) => {
+        ctxs.push(ctx);
+        return null;
+      }
+    };
+
+    const { rerender } = render(<BranchCutPlayer bundle={bundle} {...props} />);
+    fireEvent.keyDown(window, { key: " " });
+    expect(ctxs[ctxs.length - 1]).toEqual({
+      nodeId: bundle.graph.startNodeId,
+      sceneRef: ref,
+      beatIndex: 1
+    });
+
+    // insert a beat in front and change the bg of an earlier beat
+    const edited = {
+      ...bundle,
+      scenes: {
+        ...bundle.scenes,
+        [ref]: {
+          ...bundle.scenes[ref]!,
+          beats: [{ type: "vn", text: "끼워 넣은 줄" } as const, { ...a, bg: otherBg }, b]
+        }
+      }
+    };
+    rerender(<BranchCutPlayer bundle={edited} {...props} />);
+    expect(screen.getByText("두 번째 줄")).toBeInTheDocument();
+    expect(ctxs[ctxs.length - 1]?.beatIndex).toBe(2);
+    expect(screen.getByLabelText("현재 노드 정보")).toHaveTextContent(otherBg);
+
+    // the edit cleared the debug step-back history
+    fireEvent.keyDown(window, { key: "Backspace" });
+    expect(screen.getByText("두 번째 줄")).toBeInTheDocument();
   });
 
   it("preserves explicit speaker display label when paired with speakerCharacterId", () => {

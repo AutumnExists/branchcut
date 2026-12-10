@@ -140,4 +140,19 @@ describe("@branchcut/core 8-rule static validator", () => {
     expect(res.warnings.some((w) => w.code === "UNBRANCHED_GAME_OVER")).toBe(true);
     expect(res.warnings.some((w) => w.code === "UNREACHABLE_NODE")).toBe(true);
   });
+
+  it("warns when more than 3 characters share one slot", () => {
+    const bundle = baseBundle();
+    const four = ["a", "b", "c", "d"].map(() => ({
+      id: "mina",
+      expression: "neutral",
+      slot: "left" as const
+    }));
+    const b1 = bundle.graph.nodes.find((n) => n.id === "b1");
+    if (b1?.type !== "branch") throw new Error("fixture");
+    b1.stageSnapshot = { characters: four };
+    expect(validateBundle(bundle).warnings.map((w) => w.code)).toContain("SLOT_OVERCROWDED");
+    b1.stageSnapshot = { characters: four.slice(0, 3) };
+    expect(validateBundle(bundle).warnings.map((w) => w.code)).not.toContain("SLOT_OVERCROWDED");
+  });
 });

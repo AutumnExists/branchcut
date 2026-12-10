@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "editor",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5179
+    },
+    {
+      "name": "editor-alt",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "packages/editor", "--port", "5181", "--strictPort"],
+      "port": 5181
+    },
+    {
+      "name": "export-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "exports/toegeun-bulga/web", "--port", "5180", "--strictPort"],
+      "port": 5180
+    }
+  ]
+}

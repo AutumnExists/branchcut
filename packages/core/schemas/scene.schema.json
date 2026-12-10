@@ -29,7 +29,8 @@
                   "properties": {
                     "id": { "type": "string" },
                     "expression": { "type": "string" },
-                    "slot": { "enum": ["left", "center", "right"] }
+                    "slot": { "enum": ["left", "center", "right"] },
+                    "flip": { "type": "boolean" }
                   }
                 }
               },
