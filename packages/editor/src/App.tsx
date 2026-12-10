@@ -956,7 +956,7 @@ export const App: React.FC = () => {
             if (window.localStorage.getItem(LAST_WORKSPACE_PROJECT_KEY) === id) {
               window.localStorage.removeItem(LAST_WORKSPACE_PROJECT_KEY);
             }
-            return res.trashedTo;
+            return res.deletedPath;
           }}
           onLoadDemo={handleLoadDemo}
           onClose={() => setProjectsModalOpen(false)}

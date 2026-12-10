@@ -157,20 +157,20 @@ export async function copyWorkspaceProject(sourceId: string, id: string, title?:
   return data.id;
 }
 
-/** Moves the project folder to `projects/.trash/` (recoverable). */
+/** Permanently deletes the project folder. */
 export async function deleteWorkspaceProject(
   projectId: string
-): Promise<{ trashedTo: string; projects: WorkspaceProjectItem[] }> {
+): Promise<{ deletedPath: string; projects: WorkspaceProjectItem[] }> {
   const res = await fetch(`/__branchcut/projects/${encodeURIComponent(projectId)}`, {
     method: "DELETE"
   });
   const data = (await res.json()) as {
-    trashedTo?: string;
+    deletedPath?: string;
     projects?: WorkspaceProjectItem[];
     error?: string;
   };
-  if (!res.ok || !data.trashedTo) throw new Error(data.error ?? `프로젝트 삭제 실패 (${res.status})`);
-  return { trashedTo: data.trashedTo, projects: data.projects ?? [] };
+  if (!res.ok || !data.deletedPath) throw new Error(data.error ?? `프로젝트 삭제 실패 (${res.status})`);
+  return { deletedPath: data.deletedPath, projects: data.projects ?? [] };
 }
 
 export async function saveWorkspaceProject(

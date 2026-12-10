@@ -10,7 +10,7 @@ export interface ProjectsModalProps {
   onSelectProject: (projectId: string) => Promise<void>;
   onCreateProject: (id: string, title: string) => Promise<void>;
   onCopyProject: (sourceId: string, id: string) => Promise<void>;
-  /** Moves the project to `projects/.trash/`; resolves to where it went. */
+  /** Permanently deletes the project folder; resolves to the deleted path. */
   onDeleteProject: (projectId: string) => Promise<string>;
   onLoadDemo: () => void;
   onClose: () => void;
@@ -38,7 +38,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
     if (
       !window.confirm(
         `'${p.title}' 프로젝트(projects/${p.id}/)를 삭제할까요?\n\n` +
-          "폴더는 바로 지워지지 않고 projects/.trash/ 로 옮겨집니다. 필요하면 거기서 다시 꺼낼 수 있습니다."
+          "폴더 안의 모든 파일(에셋, 원고, git 기록 포함)이 디스크에서 바로 지워지며 되돌릴 수 없습니다."
       )
     ) {
       return;
@@ -47,8 +47,8 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
     setError(null);
     setNotice(null);
     try {
-      const trashedTo = await onDeleteProject(p.id);
-      setNotice(`'${p.title}'을(를) 삭제했습니다. 보관 위치: ${trashedTo}`);
+      const deletedPath = await onDeleteProject(p.id);
+      setNotice(`'${p.title}'을(를) 삭제했습니다: ${deletedPath}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -174,7 +174,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
                           title={
                             isActive
                               ? "지금 열려 있는 프로젝트는 삭제할 수 없습니다. 다른 프로젝트를 연 뒤 삭제하세요."
-                              : "프로젝트 삭제 (projects/.trash/로 이동)"
+                              : "프로젝트 삭제 (되돌릴 수 없음)"
                           }
                           aria-label={`${p.title} 삭제`}
                           onClick={() => handleDelete(p)}

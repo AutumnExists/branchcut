@@ -249,23 +249,17 @@ export function createNewProjectInWorkspace(
   return { id, dirPath, bundle };
 }
 
-/**
- * Deletes a project without erasing it: the folder (nested git repo included) moves to
- * `projects/.trash/<id>-<time>/`, and moving it back restores it. `.trash` is not a valid
- * project id, so `listWorkspaceProjects` never lists it.
- */
-export function trashProjectInWorkspace(
+/** Permanently deletes a project folder (nested git repo included). Cannot be undone. */
+export function deleteProjectInWorkspace(
   projectsRoot: string,
   rawId: string
-): { id: string; trashedTo: string } {
+): { id: string; deletedPath: string } {
   const id = assertSafeProjectId(rawId);
   const dirPath = resolveSafeChildPath(projectsRoot, id);
   if (!fs.existsSync(path.join(dirPath, "project.json"))) {
     throw new Error(`Project '${id}' does not exist in projects/.`);
   }
-  const trashRoot = path.join(projectsRoot, ".trash");
-  fs.mkdirSync(trashRoot, { recursive: true });
-  const trashedTo = path.join(trashRoot, `${id}-${new Date().toISOString().replace(/[:.]/g, "-")}`);
-  fs.renameSync(dirPath, trashedTo);
-  return { id, trashedTo };
+  // retries ride out brief Windows locks (EBUSY/EPERM from watchers or indexers)
+  fs.rmSync(dirPath, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  return { id, deletedPath: dirPath };
 }
