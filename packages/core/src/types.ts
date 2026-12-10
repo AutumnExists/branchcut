@@ -147,7 +147,10 @@ export const ProjectConfigSchema = z.object({
   }),
   variables: z.record(z.string(), VariableDefinitionSchema).default({}),
   /** Title screen. `image` is a cutscene (CG) asset id drawn full-stage behind the menu. */
-  titleScreen: z.object({ image: z.string().min(1).optional() }).optional()
+  titleScreen: z.object({
+    image: z.string().min(1).optional(),
+    showExtra: z.boolean().optional()
+  }).optional()
 });
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 

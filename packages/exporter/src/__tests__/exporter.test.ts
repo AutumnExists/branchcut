@@ -55,6 +55,7 @@ describe("@branchcut/exporter", () => {
       );
 
       const updated = structuredClone(created.bundle);
+      updated.project.titleScreen = { showExtra: false };
       updated.graph.nodes.push({ id: "end_01", type: "ending", title: "Ending", chapterId: "ch_01", endingType: "ending", endingCode: "END_01", sceneRef: "scenes/end_01.json" });
       updated.graph.nodes[0] = { ...updated.graph.nodes[0]!, nextNodeId: "end_01" };
       updated.scenes["scenes/end_01.json"] = { schemaVersion: "0.2.0", id: "end_01", beats: [{ type: "vn", speaker: null, text: "End" }] };
@@ -113,6 +114,7 @@ describe("@branchcut/exporter", () => {
       // 6. Verify story-data.js pruned orphan scene & unused background metadata
       const storyScript = fs.readFileSync(path.join(outDir, "story-data.js"), "utf8");
       expect(storyScript).toContain("window.__BRANCHCUT_BUNDLE__=");
+      expect(storyScript).toContain('"titleScreen":{"showExtra":false}');
       expect(storyScript).not.toContain("orphan_draft");
       expect(storyScript).not.toContain("bg_unused");
       expect(storyScript).toContain("bg_used");

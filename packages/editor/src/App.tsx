@@ -40,7 +40,7 @@ import { loadProjectAssetBlobs, putAssetBlob } from "./assetBlobStore.js";
 import { autoLayoutBundle } from "./layout.js";
 import { clearSavedDraft, loadSavedDraft, useBundleHistory } from "./useHistory.js";
 import { StoryNodeCard, type StoryNodeData } from "./components/StoryNode.js";
-import { Toolbar } from "./components/Toolbar.js";
+import { Toolbar, FlowToolbar } from "./components/Toolbar.js";
 import { Inspector } from "./components/Inspector.js";
 import { ValidationPanel } from "./components/ValidationPanel.js";
 import {
@@ -48,6 +48,7 @@ import {
   type AssetLibraryOpenRequest
 } from "./components/AssetLibraryModal.js";
 import { ProjectsModal } from "./components/ProjectsModal.js";
+import { ProjectSettingsDialog } from "./components/ProjectSettings.js";
 import { ExportModal } from "./components/ExportModal.js";
 import { ChapterBoard } from "./ChapterBoard.js";
 import {
@@ -106,6 +107,7 @@ export const App: React.FC = () => {
     null
   );
   const [projectsModalOpen, setProjectsModalOpen] = useState(false);
+  const [projectSettingsOpen, setProjectSettingsOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"chapters" | "game" | "characters" | "assets">("chapters");
   const [currentChapterId, setCurrentChapterId] = useState<string | null>(null);
@@ -772,25 +774,18 @@ export const App: React.FC = () => {
 
   return (
     <div className="ed-root">
-      <nav className="ch-tabs"><button onClick={() => { setActiveTab("chapters"); setCurrentChapterId(null); }}>{english ? "Chapters" : "챕터 설정"}</button><button onClick={() => { setActiveTab("game"); setCurrentChapterId(null); }}>{english ? "Game Flow" : "게임 구성"}</button><button onClick={() => setActiveTab("characters")}>{english ? "Characters" : "등장 인물"}</button><button onClick={() => setActiveTab("assets")}>{english ? "Cutscene Assets" : "컷신 에셋"}</button><select aria-label="Language" value={english ? "en-US" : "ko-KR"} onChange={(e) => commit((prev) => ({ ...prev, project: { ...prev.project, locale: e.target.value } }))}><option value="ko-KR">한국어</option><option value="en-US">English</option></select></nav>
       <Toolbar
-        showNodeTools={activeTab === "game"}
         english={english}
         projectTitle={bundle.project.title}
         sourceLabel={sourceLabel}
         dirty={dirty}
-        canUndo={canUndo}
-        canRedo={canRedo}
         canSaveDirect={Boolean(activeWorkspaceProjectId || dirHandle)}
         workspaceProjectCount={workspaceProjects.length}
         supportsFolderIO={supportsLocalFolderIO()}
         selectedNodeId={selectedNodeId}
-        totalAssetCount={totalAssetCount}
         errorCount={validation.errors.length}
         warningCount={validation.warnings.length}
         validationOpen={validationOpen}
-        onUndo={undo}
-        onRedo={redo}
         onOpenProjects={async () => {
           const info = await fetchWorkspaceInfo();
           setWorkspaceAvailable(info.available);
@@ -799,6 +794,7 @@ export const App: React.FC = () => {
           setExportTargets(info.targets);
           setProjectsModalOpen(true);
         }}
+        onOpenProjectSettings={() => setProjectSettingsOpen(true)}
         onOpenExportModal={async () => {
           const info = await fetchWorkspaceInfo();
           setWorkspaceAvailable(info.available);
@@ -814,18 +810,47 @@ export const App: React.FC = () => {
           flashToast("포터블 .branchcut.json 번들을 내보냈습니다.");
         }}
         onLoadDemo={handleLoadDemo}
-        onOpenAssetLibrary={() => setAssetLibraryReq({ tab: "characters" })}
-        onAddNode={handleAddNode}
-        onAutoLayout={() => {
-          commit((prev) => autoLayoutBundle(prev));
-          flashToast("순서도를 자동 정렬했습니다.");
-        }}
         onToggleValidation={() => setValidationOpen((o) => !o)}
         onPlayFromStart={() => openPreview(undefined)}
         onPlayFromSelected={() => {
           if (selectedNodeId) openPreview(selectedNodeId);
         }}
       />
+      <nav className="ed-header-row ch-tabs" aria-label={english ? "Editor views" : "편집기 보기"}>
+        <button type="button" aria-current={activeTab === "chapters" ? "page" : undefined} onClick={() => { setActiveTab("chapters"); setCurrentChapterId(null); }}>
+          {english ? "Chapters" : "챕터 설정"}
+        </button>
+        <button type="button" aria-current={activeTab === "game" ? "page" : undefined} onClick={() => { setActiveTab("game"); setCurrentChapterId(null); }}>
+          {english ? "Game Flow" : "게임 구성"}
+        </button>
+        <button type="button" aria-current={activeTab === "characters" ? "page" : undefined} onClick={() => setActiveTab("characters")}>
+          {english ? "Characters" : "등장 인물"}
+        </button>
+        <button type="button" aria-current={activeTab === "assets" ? "page" : undefined} onClick={() => setActiveTab("assets")}>
+          {english ? "Cutscene Assets" : "컷신 에셋"}
+        </button>
+        <select aria-label="Language" value={english ? "en-US" : "ko-KR"} onChange={(e) => commit((prev) => ({ ...prev, project: { ...prev.project, locale: e.target.value } }))}>
+          <option value="ko-KR">한국어</option>
+          <option value="en-US">English</option>
+        </select>
+      </nav>
+      {activeTab === "game" && (
+        <FlowToolbar
+          english={english}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          totalAssetCount={totalAssetCount}
+          onUndo={undo}
+          onRedo={redo}
+          onOpenAssetLibrary={() => setAssetLibraryReq({ tab: "characters" })}
+          onAddNode={handleAddNode}
+          onAutoLayout={() => {
+            commit((prev) => autoLayoutBundle(prev));
+            flashToast("순서도를 자동 정렬했습니다.");
+          }}
+        />
+      )}
+
 
       {activeTab === "chapters" && !currentChapterId ? <ChapterBoard bundle={bundle} onUpdate={commit} onOpen={(id) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(null); }} onSelectNode={(id, nodeId) => { setCurrentChapterId(id); setActiveTab("game"); setSelectedNodeId(nodeId); }} /> : activeTab === "characters" || activeTab === "assets" ? <AssetLibraryModal key={activeTab} embedded bundle={bundle} initialTab={activeTab === "characters" ? "characters" : "all"} resolveAssetUrl={resolveAssetUrl} assetSizeMap={assetSizeMap} hasLocalDir={Boolean(activeWorkspaceProjectId || dirHandle)} onRegisterAssetFile={handleRegisterAssetFile} onUpdateBundle={commit} onJumpToNode={(id) => { setActiveTab("game"); setCurrentChapterId(null); setSelectedNodeId(id); }} onNotify={flashToast} onClose={() => setActiveTab("game")} /> : <><div className="ed-workspace">
         {currentChapterId && <div className="ch-breadcrumb"><button onClick={() => { setCurrentChapterId(null); setActiveTab("chapters"); }}>{english ? "← Chapters" : "← 챕터 설정"}</button><select value={currentChapterId} onChange={(e) => { setCurrentChapterId(e.target.value); setSelectedNodeId(null); }}>{bundle.graph.chapters?.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.title}</option>)}</select></div>}
@@ -960,6 +985,15 @@ export const App: React.FC = () => {
           }}
           onLoadDemo={handleLoadDemo}
           onClose={() => setProjectsModalOpen(false)}
+        />
+      )}
+
+      {projectSettingsOpen && (
+        <ProjectSettingsDialog
+          bundle={bundle}
+          resolveAssetUrl={resolveAssetUrl}
+          onUpdateBundle={commit}
+          onClose={() => setProjectSettingsOpen(false)}
         />
       )}
 

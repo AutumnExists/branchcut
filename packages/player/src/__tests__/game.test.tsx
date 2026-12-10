@@ -3,7 +3,7 @@ import path from "node:path";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { BrowserStorageAdapter, migrateBundle, type KeyValueStorageLike } from "@branchcut/core";
+import { BrowserStorageAdapter, createInitialMeta, MemoryStorageAdapter, migrateBundle, type KeyValueStorageLike } from "@branchcut/core";
 import { BranchCutGame } from "../BranchCutGame.js";
 
 function loadDemoBundle() {
@@ -22,6 +22,22 @@ afterEach(() => {
 });
 
 describe("BranchCutGame title screen and save / load", () => {
+  it("hides Extra when disabled even after the flowchart has been unlocked", () => {
+    const bundle = loadDemoBundle();
+    const storage = new MemoryStorageAdapter();
+    storage.saveMeta({ ...createInitialMeta(bundle.project), unlockedFlowchart: true });
+
+    bundle.project.titleScreen = { showExtra: false };
+    const { rerender } = render(<BranchCutGame bundle={bundle} storage={storage} />);
+    expect(screen.queryByRole("button", { name: "Extra" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New Game" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
+
+    const enabled = { ...bundle, project: { ...bundle.project, titleScreen: { showExtra: true } } };
+    rerender(<BranchCutGame bundle={enabled} storage={storage} />);
+    expect(screen.getByRole("button", { name: "Extra" })).toBeEnabled();
+  });
+
   it("New Game, quit, reopen, Continue, Extra jump and ending replay keep every record exact", () => {
     const bundle = loadDemoBundle();
     const id = bundle.project.id;

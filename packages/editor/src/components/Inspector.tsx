@@ -47,6 +47,7 @@ import {
   FlipHorizontal2
 } from "lucide-react";
 import {
+  getImagePickerOptions,
   VisualAssetPicker,
   type VisualAssetOption
 } from "./VisualAssetPicker.js";
@@ -56,6 +57,7 @@ import {
   getAssetFileName
 } from "./CopyButton.js";
 import type { AssetLibraryOpenRequest } from "./AssetLibraryModal.js";
+import { ProjectSettingsFields } from "./ProjectSettings.js";
 
 export interface InspectorProps {
   bundle: StoryBundle;
@@ -380,17 +382,8 @@ export const Inspector: React.FC<InspectorProps> = ({
   );
 
   const cgOptions: VisualAssetOption[] = useMemo(
-    () =>
-      cgIds.map((id) => {
-        const entry = bundle.project.assets.cutscenes[id];
-        const path = getImageAssetPath(entry);
-        return {
-          id,
-          label: getImageAssetLabel(id, entry),
-          thumbnailUrl: path ? resolveAssetUrl(path) : null
-        };
-      }),
-    [cgIds, bundle.project.assets.cutscenes, resolveAssetUrl]
+    () => getImagePickerOptions(bundle.project.assets.cutscenes, resolveAssetUrl),
+    [bundle.project.assets.cutscenes, resolveAssetUrl]
   );
 
   const charOptions: VisualAssetOption[] = useMemo(
@@ -631,89 +624,12 @@ export const Inspector: React.FC<InspectorProps> = ({
     return (
       <aside className="ed-inspector">
         <div className="ed-insp-section">
-          <h3 className="ed-insp-heading">프로젝트 설정</h3>
-          <label className="ed-field">
-            <span>프로젝트 제목</span>
-            <input
-              type="text"
-              value={bundle.project.title}
-              onChange={(e) =>
-                onUpdateBundle((prev) => ({
-                  ...prev,
-                  project: { ...prev.project, title: e.target.value }
-                }))
-              }
-            />
-          </label>
-          <label className="ed-field">
-            <span>프로젝트 ID</span>
-            <input
-              type="text"
-              value={bundle.project.id}
-              onChange={(e) =>
-                onUpdateBundle((prev) => ({
-                  ...prev,
-                  project: { ...prev.project, id: e.target.value }
-                }))
-              }
-            />
-          </label>
-          <div className="ed-field">
-            <span>타이틀 그림 (CG)</span>
-            <VisualAssetPicker
-              value={bundle.project.titleScreen?.image ?? ""}
-              options={cgOptions}
-              emptyOptionLabel="없음 (제목 글자만 표시)"
-              placeholder="CG 선택..."
-              onSelect={(id) =>
-                onUpdateBundle((prev) => ({
-                  ...prev,
-                  project: {
-                    ...prev.project,
-                    titleScreen: id ? { ...prev.project.titleScreen, image: id } : undefined
-                  }
-                }))
-              }
-            />
-          </div>
-          <label className="ed-check">
-            <input
-              type="checkbox"
-              checked={bundle.project.rewind.allowGameOverRetry}
-              onChange={(e) =>
-                onUpdateBundle((prev) => ({
-                  ...prev,
-                  project: {
-                    ...prev.project,
-                    rewind: {
-                      ...prev.project.rewind,
-                      allowGameOverRetry: e.target.checked
-                    }
-                  }
-                }))
-              }
-            />
-            <span>게임오버 시 직전 분기점 즉시 회귀 허용</span>
-          </label>
-          <label className="ed-check">
-            <input
-              type="checkbox"
-              checked={bundle.project.rewind.unlockFlowchartOnFirstEnding}
-              onChange={(e) =>
-                onUpdateBundle((prev) => ({
-                  ...prev,
-                  project: {
-                    ...prev.project,
-                    rewind: {
-                      ...prev.project.rewind,
-                      unlockFlowchartOnFirstEnding: e.target.checked
-                    }
-                  }
-                }))
-              }
-            />
-            <span>첫 스토리 엔딩 달성 시 인게임 분기 지도 해금</span>
-          </label>
+          <h3 className="ed-insp-heading">{english ? "Project Settings" : "프로젝트 설정"}</h3>
+          <ProjectSettingsFields
+            bundle={bundle}
+            resolveAssetUrl={resolveAssetUrl}
+            onUpdateBundle={onUpdateBundle}
+          />
         </div>
 
         <div className="ed-insp-section">

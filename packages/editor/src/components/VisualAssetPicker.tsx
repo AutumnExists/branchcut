@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Image as ImageIcon, Plus, Search, Tag } from "lucide-react";
+import { getImageAssetLabel, getImageAssetPath, type ImageAssetEntry } from "@branchcut/core";
 
 export interface VisualAssetOption {
   id: string;
@@ -7,6 +8,20 @@ export interface VisualAssetOption {
   thumbnailUrl?: string | null;
   tags?: string[];
   colorDot?: string;
+}
+
+export function getImagePickerOptions(
+  assets: Record<string, ImageAssetEntry>,
+  resolveAssetUrl: (path: string) => string
+): VisualAssetOption[] {
+  return Object.entries(assets).map(([id, entry]) => {
+    const path = getImageAssetPath(entry);
+    return {
+      id,
+      label: getImageAssetLabel(id, entry),
+      thumbnailUrl: path ? resolveAssetUrl(path) : null
+    };
+  });
 }
 
 export interface VisualAssetPickerProps {

@@ -719,7 +719,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
     <div className={`ed-modal-backdrop ${embedded ? "ed-lib-embedded" : ""}`} role="dialog" aria-label={english ? "Asset Library" : "통합 에셋 라이브러리"}>
       <div className="ed-lib-modal">
         {/* Header */}
-        <header className="ed-lib-header">
+        {!embedded && <header className="ed-lib-header">
           <div className="ed-lib-title-group">
             <h2>{english ? "Asset and Character Library" : "에셋·캐릭터 라이브러리"}</h2>
             <span className="ed-lib-storage-badge">
@@ -731,10 +731,10 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
           {!embedded && <button type="button" className="ed-icon-mini" onClick={onClose} aria-label={english ? "Close" : "닫기"}>
             <X size={16} />
           </button>}
-        </header>
+        </header>}
 
         {/* Tab & Filter Bar */}
-        <div className="ed-lib-bar">
+        <div className={embedded ? "ed-header-row ed-view-toolbar ed-lib-bar" : "ed-lib-bar"}>
           <div className="ed-lib-tabs">
             {(!embedded || initialTab !== "characters") && <button type="button" className={`ed-lib-tab ${tab === "all" ? "ed-lib-tab-active" : ""}`} onClick={() => setTab("all")}>{english ? "All" : "전체"} ({Object.keys(bundle.project.assets.backgrounds).length + Object.keys(bundle.project.assets.cutscenes).length + Object.keys(bundle.project.assets.audio).length})</button>}
             {(!embedded || initialTab === "characters") && <button

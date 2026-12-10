@@ -79,6 +79,7 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
   const savedRun = storage.loadRun(projectId);
   const canContinue = savedRun !== null && resumeFromRun(bundle, meta, savedRun) !== null;
   const extraUnlocked = Boolean(meta?.unlockedFlowchart);
+  const showExtra = bundle.project.titleScreen?.showExtra ?? true;
   const imageId = bundle.project.titleScreen?.image;
   const imagePath = imageId ? getImageAssetPath(bundle.project.assets.cutscenes[imageId]) : null;
 
@@ -120,16 +121,18 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
           >
             Continue
           </button>
-          <button
-            type="button"
-            className="bc-title-item"
-            disabled={!extraUnlocked}
-            onClick={() => setExtraOpen(true)}
-          >
-            {!extraUnlocked && <Lock size={14} aria-hidden="true" />}
-            Extra
-            {!extraUnlocked && <span className="bc-title-item-hint">첫 엔딩 후 해금</span>}
-          </button>
+          {showExtra && (
+            <button
+              type="button"
+              className="bc-title-item"
+              disabled={!extraUnlocked}
+              onClick={() => setExtraOpen(true)}
+            >
+              {!extraUnlocked && <Lock size={14} aria-hidden="true" />}
+              Extra
+              {!extraUnlocked && <span className="bc-title-item-hint">첫 엔딩 후 해금</span>}
+            </button>
+          )}
         </nav>
         {meta && (
           <button
@@ -147,7 +150,7 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
         )}
       </div>
 
-      {extraOpen && meta && (
+      {showExtra && extraOpen && meta && (
         <FlowchartModal
           bundle={bundle}
           meta={meta}

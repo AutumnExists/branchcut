@@ -58,7 +58,8 @@
       "type": "object",
       "description": "Title screen. image is a cutscene (CG) asset id drawn behind the menu.",
       "properties": {
-        "image": { "type": "string", "minLength": 1 }
+        "image": { "type": "string", "minLength": 1 },
+        "showExtra": { "type": "boolean", "default": true, "description": "Show Extra on the title screen." }
       },
       "additionalProperties": false
     },
