@@ -53,6 +53,7 @@ import { ChapterBoard } from "./ChapterBoard.js";
 import {
   createWorkspaceProject,
   copyWorkspaceProject,
+  deleteWorkspaceProject,
   fetchWorkspaceInfo,
   loadWorkspaceProject,
   runWorkspaceExport,
@@ -949,6 +950,14 @@ export const App: React.FC = () => {
           }}
           onCreateProject={handleCreateWorkspaceProject}
           onCopyProject={async (sourceId, id) => { const copiedId = await copyWorkspaceProject(sourceId, id); const info = await fetchWorkspaceInfo(); setWorkspaceProjects(info.projects); await openWorkspaceProjectById(copiedId, false); }}
+          onDeleteProject={async (id) => {
+            const res = await deleteWorkspaceProject(id);
+            setWorkspaceProjects(res.projects);
+            if (window.localStorage.getItem(LAST_WORKSPACE_PROJECT_KEY) === id) {
+              window.localStorage.removeItem(LAST_WORKSPACE_PROJECT_KEY);
+            }
+            return res.trashedTo;
+          }}
           onLoadDemo={handleLoadDemo}
           onClose={() => setProjectsModalOpen(false)}
         />

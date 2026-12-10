@@ -1894,10 +1894,16 @@ body,
 }
 
 .ed-project-meta {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+
+.ed-project-card > .ed-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .ed-project-name {

@@ -431,10 +431,18 @@ export function renameAssetId(
     const nextCgs = { ...assets.cutscenes };
     nextCgs[newId] = nextCgs[target.id]!;
     delete nextCgs[target.id];
+    const titleScreen =
+      bundle.project.titleScreen?.image === target.id
+        ? { ...bundle.project.titleScreen, image: newId }
+        : bundle.project.titleScreen;
     return {
       renamed: true,
       bundle: {
-        project: { ...bundle.project, assets: { ...assets, cutscenes: nextCgs } },
+        project: {
+          ...bundle.project,
+          ...(titleScreen ? { titleScreen } : {}),
+          assets: { ...assets, cutscenes: nextCgs }
+        },
         graph: bundle.graph,
         scenes: mapScenes(bundle.scenes, (beat) => {
           if (beat.type !== "cutscene") return beat;
@@ -757,6 +765,7 @@ export function findUnusedAssets(bundle: StoryBundle): UnusedAssetReport {
     }
   }
   for (const id of Object.keys(assets.cutscenes)) {
+    if (id === bundle.project.titleScreen?.image) continue;
     if (findAssetUsages(bundle, { kind: "cutscene", id }).length === 0) {
       cutscenes.add(id);
     }
@@ -837,6 +846,11 @@ export function analyzeRequiredAssets(bundle: StoryBundle): RequiredAssetsReport
         }
       }
     }
+  }
+
+  const titleImage = bundle.project.titleScreen?.image;
+  if (titleImage && bundle.project.assets.cutscenes[titleImage]) {
+    usedCutsceneIds.add(titleImage);
   }
 
   for (const sceneRef of usedSceneRefs) {

@@ -8,10 +8,12 @@ import {
   getImageAssetPath,
   layoutStageCharacters,
   resolveCharacterExpressionPath,
+  resumeFromRun,
   step,
   type EngineCommand,
   type EngineState,
   type GraphNode,
+  type RunSession,
   type RuntimeEvent,
   type SaveStorageAdapter,
   type StoryBundle,
@@ -42,6 +44,8 @@ export interface BranchCutPlayerProps {
   initialNodeId?: string;
   /** Bypass flowchart unlock gate when jumping to initialNodeId (Editor preview). */
   ignoreUnlockGate?: boolean;
+  /** Continue: start at the last branch point of this saved run (a new game when it has none). */
+  resumeRun?: RunSession | null;
   /** Maps project-relative asset paths (e.g. "assets/bg/a.png") to loadable URLs. */
   resolveAssetUrl?: AssetUrlResolver;
   /** Persistence adapter for MetaSave and RunSession. Defaults to BrowserStorageAdapter. */
@@ -90,6 +94,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   bundle,
   initialNodeId,
   ignoreUnlockGate = false,
+  resumeRun,
   resolveAssetUrl = (p) => p,
   storage,
   instantText = false,
@@ -121,10 +126,17 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
     const savedMeta = storageAdapter.loadMeta(bundle.project.id);
     const base = createInitialState(bundle, savedMeta);
     const startCmd: EngineCommand = initialNodeId
-      ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate: true }
+      ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate }
       : { type: "START" };
-    entryRef.current = { from: base, command: startCmd };
-    return step(bundle, base, startCmd).state;
+    const resumed = resumeRun ? resumeFromRun(bundle, savedMeta, resumeRun) : null;
+    entryRef.current = resumed ? null : { from: base, command: startCmd };
+    const res = resumed ?? step(bundle, base, startCmd);
+    // The opening step's events are not run through handleEvents, so persist its result here.
+    if (res.events.some((e) => e.type === "META_SAVE_REQUIRED")) {
+      storageAdapter.saveMeta(res.state.meta);
+    }
+    storageAdapter.saveRun(bundle.project.id, res.state.run);
+    return res.state;
   });
 
   // Setup audio engine & preloader lifecycle
@@ -305,13 +317,13 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
     const savedMeta = storageAdapter.loadMeta(bundle.project.id);
     const base = createInitialState(bundle, savedMeta);
     const cmd: EngineCommand = initialNodeId
-      ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate: true }
+      ? { type: "JUMP_TO_NODE", nodeId: initialNodeId, ignoreUnlockGate }
       : { type: "START" };
     const res = step(bundle, base, cmd);
     entryRef.current = { from: base, command: cmd };
     setEngineState(res.state);
     handleEvents(res.events, dispatch);
-  }, [bundle, initialNodeId, clearWaitTimer, storageAdapter, handleEvents, dispatch]);
+  }, [bundle, initialNodeId, ignoreUnlockGate, clearWaitTimer, storageAdapter, handleEvents, dispatch]);
 
   const currentNode: GraphNode | undefined = useMemo(
     () => bundle.graph.nodes.find((n) => n.id === engineState.run.currentNodeId),

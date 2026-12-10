@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FolderGit2, FolderPlus, Layers, RotateCcw, X, Check } from "lucide-react";
+import { FolderGit2, FolderPlus, Layers, RotateCcw, X, Check, Trash2 } from "lucide-react";
 import type { WorkspaceProjectItem } from "../workspaceApi.js";
 
 export interface ProjectsModalProps {
@@ -10,6 +10,8 @@ export interface ProjectsModalProps {
   onSelectProject: (projectId: string) => Promise<void>;
   onCreateProject: (id: string, title: string) => Promise<void>;
   onCopyProject: (sourceId: string, id: string) => Promise<void>;
+  /** Moves the project to `projects/.trash/`; resolves to where it went. */
+  onDeleteProject: (projectId: string) => Promise<string>;
   onLoadDemo: () => void;
   onClose: () => void;
 }
@@ -22,6 +24,7 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
   onSelectProject,
   onCreateProject,
   onCopyProject,
+  onDeleteProject,
   onLoadDemo,
   onClose
 }) => {
@@ -29,6 +32,29 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
   const [newId, setNewId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const handleDelete = async (p: WorkspaceProjectItem) => {
+    if (
+      !window.confirm(
+        `'${p.title}' 프로젝트(projects/${p.id}/)를 삭제할까요?\n\n` +
+          "폴더는 바로 지워지지 않고 projects/.trash/ 로 옮겨집니다. 필요하면 거기서 다시 꺼낼 수 있습니다."
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const trashedTo = await onDeleteProject(p.id);
+      setNotice(`'${p.title}'을(를) 삭제했습니다. 보관 위치: ${trashedTo}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +117,8 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
                 </div>
               )}
 
+              {notice && <div className="ed-callout ed-callout-warn">{notice}</div>}
+
               <div className="ed-project-list">
                 {projects.length === 0 ? (
                   <div className="ed-empty-box">
@@ -139,6 +167,20 @@ export const ProjectsModal: React.FC<ProjectsModalProps> = ({
                           {isActive ? "다시 불러오기" : "열기"}
                         </button>
                         <button type="button" className="ed-btn" disabled={busy} onClick={async () => { const id = window.prompt("복사할 프로젝트의 새 폴더 ID", `${p.id}-copy`); if (!id?.trim()) return; setBusy(true); setError(null); try { await onCopyProject(p.id, id.trim()); onClose(); } catch (err) { setError(err instanceof Error ? err.message : String(err)); } finally { setBusy(false); } }}>전체 복사</button>
+                        <button
+                          type="button"
+                          className="ed-btn ed-btn-gameover"
+                          disabled={busy || isActive}
+                          title={
+                            isActive
+                              ? "지금 열려 있는 프로젝트는 삭제할 수 없습니다. 다른 프로젝트를 연 뒤 삭제하세요."
+                              : "프로젝트 삭제 (projects/.trash/로 이동)"
+                          }
+                          aria-label={`${p.title} 삭제`}
+                          onClick={() => handleDelete(p)}
+                        >
+                          <Trash2 size={13} /> 삭제
+                        </button>
                       </div>
                     );
                   })

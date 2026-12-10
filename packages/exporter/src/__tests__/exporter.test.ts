@@ -10,6 +10,7 @@ import {
   listWorkspaceProjects,
   saveAssetFileToProjectDir,
   saveProjectToDir,
+  trashProjectInWorkspace,
   walkFilesRelative
 } from "../index.js";
 
@@ -120,6 +121,31 @@ describe("@branchcut/exporter", () => {
       expect(res.zipPath && fs.existsSync(res.zipPath)).toBe(true);
       const unzipped = unzipSync(fs.readFileSync(res.zipPath!));
       expect(Object.keys(unzipped).sort()).toEqual(outFiles);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+  it("deletes a project by moving it to projects/.trash, never outside projects/", () => {
+    const tmp = makeTempWorkspace();
+    try {
+      const projectsRoot = path.join(tmp, "projects");
+      createNewProjectInWorkspace(projectsRoot, "keep-me", "Keep");
+      const doomed = createNewProjectInWorkspace(projectsRoot, "old-game", "Old");
+      fs.mkdirSync(path.join(doomed.dirPath, ".git"));
+      fs.writeFileSync(path.join(doomed.dirPath, ".git", "HEAD"), "ref: refs/heads/master\n");
+
+      const { trashedTo } = trashProjectInWorkspace(projectsRoot, "old-game");
+      expect(fs.existsSync(doomed.dirPath)).toBe(false);
+      expect(path.dirname(trashedTo)).toBe(path.join(projectsRoot, ".trash"));
+      // everything moved intact, nested git repo included
+      expect(fs.readFileSync(path.join(trashedTo, ".git", "HEAD"), "utf8")).toContain("master");
+      expect(fs.existsSync(path.join(trashedTo, "project.json"))).toBe(true);
+      expect(listWorkspaceProjects(projectsRoot).map((p) => p.id)).toEqual(["keep-me"]);
+
+      expect(() => trashProjectInWorkspace(projectsRoot, "old-game")).toThrow(/does not exist/);
+      expect(() => trashProjectInWorkspace(projectsRoot, "../keep-me")).toThrow(/Invalid project id/);
+      expect(() => trashProjectInWorkspace(projectsRoot, ".trash")).toThrow(/Invalid project id/);
+      expect(fs.existsSync(path.join(projectsRoot, "keep-me", "project.json"))).toBe(true);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

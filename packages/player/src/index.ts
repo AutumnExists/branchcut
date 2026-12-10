@@ -3,6 +3,7 @@ export {
   type BranchCutPlayerProps,
   type NodePanelContext
 } from "./BranchCutPlayer.js";
+export { BranchCutGame, type BranchCutGameProps } from "./BranchCutGame.js";
 export { FlowchartModal, type FlowchartModalProps } from "./FlowchartModal.js";
 export { StoryAudioEngine, type AssetUrlResolver } from "./audio.js";
 export { AssetPreloader } from "./preloader.js";

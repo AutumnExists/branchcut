@@ -658,6 +658,24 @@ export const Inspector: React.FC<InspectorProps> = ({
               }
             />
           </label>
+          <div className="ed-field">
+            <span>타이틀 그림 (CG)</span>
+            <VisualAssetPicker
+              value={bundle.project.titleScreen?.image ?? ""}
+              options={cgOptions}
+              emptyOptionLabel="없음 (제목 글자만 표시)"
+              placeholder="CG 선택..."
+              onSelect={(id) =>
+                onUpdateBundle((prev) => ({
+                  ...prev,
+                  project: {
+                    ...prev.project,
+                    titleScreen: id ? { ...prev.project.titleScreen, image: id } : undefined
+                  }
+                }))
+              }
+            />
+          </div>
           <label className="ed-check">
             <input
               type="checkbox"

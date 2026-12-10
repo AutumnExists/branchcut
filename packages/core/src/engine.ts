@@ -15,6 +15,7 @@ import {
 import {
   SCHEMA_VERSION,
   type Beat,
+  type BranchStackFrame,
   type BranchVariableSnapshot,
   type EngineCommand,
   type EngineState,
@@ -104,6 +105,69 @@ export function createInitialState(
     run: createInitialRun(bundle),
     meta
   };
+}
+
+/**
+ * Continue: rebuilds play at the last branch point of a saved RunSession.
+ * The branch is the one being chosen at (or retried to), else the newest frame of the
+ * branch stack; variables, once-effect keys and stage come from that branch's arrival,
+ * and meta is kept as saved. Returns null when there is nothing to continue: no run,
+ * a finished run, no branch passed yet, or a save that no longer fits the bundle.
+ */
+export function resumeFromRun(
+  bundle: StoryBundle,
+  meta: Partial<MetaSave> | null,
+  saved: RunSession | null | undefined
+): StepResult | null {
+  if (!saved || typeof saved !== "object") return null;
+  if (saved.phase === "idle" || saved.phase === "story_ending") return null;
+  const stack = Array.isArray(saved.branchStack) ? saved.branchStack : [];
+
+  let branchId: string;
+  let stage: StageState | undefined;
+  let variables: Record<string, number> | undefined;
+  let onceKeys: string[] | undefined;
+  let rest: BranchStackFrame[];
+  const atBranchId =
+    saved.pendingRetryBranchId ??
+    (saved.phase === "branch_choice" ? saved.currentNodeId : null);
+  if (atBranchId) {
+    branchId = atBranchId;
+    stage = saved.stage;
+    variables = saved.variables;
+    onceKeys = saved.appliedOnceEffectKeys;
+    rest = stack;
+  } else {
+    const top = stack[stack.length - 1];
+    if (!top) return null;
+    branchId = top.branchNodeId;
+    stage = top.stageSnapshot;
+    variables = top.variablesSnapshot;
+    onceKeys = top.appliedOnceEffectKeysSnapshot;
+    rest = stack.slice(0, -1);
+  }
+  const node = findNode(bundle, branchId);
+  if (!node || node.type !== "branch" || !stage || !variables) return null;
+
+  const state = createInitialState(bundle, meta);
+  state.run.currentNodeId = branchId;
+  state.run.stage = cloneStage(stage);
+  state.run.variables = { ...createInitialVariables(bundle.project), ...variables };
+  state.run.appliedOnceEffectKeys = [...(onceKeys ?? [])];
+  state.run.branchStack = rest.map((f) => ({
+    branchNodeId: f.branchNodeId,
+    chosenChoiceId: f.chosenChoiceId,
+    stageSnapshot: cloneStage(f.stageSnapshot),
+    variablesSnapshot: { ...f.variablesSnapshot },
+    appliedOnceEffectKeysSnapshot: [...(f.appliedOnceEffectKeysSnapshot ?? [])]
+  }));
+
+  const events: RuntimeEvent[] = [];
+  emitBgmSync(null, state.run.stage.bgm ?? null, events);
+  events.push({ type: "VARIABLES_CHANGED", variables: { ...state.run.variables }, deltas: {} });
+  // Same as a game-over retry: the branch's own effects were applied on the first arrival.
+  enterNode(bundle, state, branchId, events, 0, { skipEffects: true, skipSnapshotWrite: true });
+  return { state, events };
 }
 
 function cloneEngineState(state: EngineState): EngineState {

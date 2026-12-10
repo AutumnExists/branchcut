@@ -14,6 +14,7 @@ import {
   resolveSafeChildPath,
   saveAssetFileToProjectDir,
   saveProjectToDir,
+  trashProjectInWorkspace,
   type ExportTargetId,
 } from "@branchcut/exporter";
 
@@ -541,7 +542,7 @@ export function branchcutWorkspacePlugin(repoRoot: string): Plugin {
           }
         }
 
-        // 6. GET/PUT /__branchcut/projects/:id -> load or save project bundle
+        // 6. GET/PUT/DELETE /__branchcut/projects/:id -> load, save or trash a project
         const projectMatch = pathname.match(/^\/__branchcut\/projects\/([^/]+)$/);
         if (projectMatch) {
           const projectId = assertSafeProjectId(projectMatch[1]!);
@@ -566,6 +567,16 @@ export function branchcutWorkspacePlugin(repoRoot: string): Plugin {
             sendJson(res, 200, {
               ok: true,
               id: projectId,
+              projects: listWorkspaceProjects(projectsRoot),
+            });
+            return;
+          }
+
+          if (method === "DELETE") {
+            const trashed = trashProjectInWorkspace(projectsRoot, projectId);
+            sendJson(res, 200, {
+              ok: true,
+              trashedTo: trashed.trashedTo,
               projects: listWorkspaceProjects(projectsRoot),
             });
             return;
