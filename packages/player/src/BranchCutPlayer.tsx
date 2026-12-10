@@ -966,7 +966,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                 <div className="bc-unlock-banner">{lastUnlockToast}</div>
               )}
               <p className="bc-ending-desc">
-                달성한 엔딩: <strong>{engineState.meta.unlockedEndings.length}</strong>개 · 이제 분기 지도에서 경험한 모든 분기점으로 회귀해 숨겨진 결말을 탐색할 수 있습니다.
+                달성한 엔딩: <strong>{engineState.meta.unlockedEndings.length}</strong>개 · 이제 분기 지도에서 지나온 선택지로 돌아가 숨겨진 결말을 찾거나, 본 엔딩을 다시 볼 수 있습니다.
               </p>
               <div className="bc-ending-actions">
                 {canOpenFlowchart && (

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   projectFlowchart,
   type FlowchartNodeView,
@@ -6,14 +6,14 @@ import {
   type StoryBundle
 } from "@branchcut/core";
 import {
+  Flag,
   GitBranch,
-  GitFork,
+  HelpCircle,
+  Play,
+  RotateCcw,
   Skull,
   Sparkles,
-  FileText,
-  HelpCircle,
   X,
-  RotateCcw,
   ZoomIn,
   ZoomOut
 } from "lucide-react";
@@ -26,42 +26,36 @@ export interface FlowchartModalProps {
   onClose: () => void;
 }
 
-const NODE_W = 210;
-const NODE_H = 74;
+const NODE_W = 196;
+const NODE_H = 68;
+// Column gap (COL_W - NODE_W) must fit a choice label between nodes
+const COL_W = 380;
+const ROW_H = 104;
+const PAD = 40;
+const LABEL_MAX = 12;
 
-function nodeTypeIcon(node: FlowchartNodeView) {
-  if (node.visibility === "masked") return <HelpCircle size={15} />;
-  if (node.type === "branch") return <GitBranch size={15} />;
-  if (node.type === "condition") return <GitFork size={15} />;
-  if (node.type === "ending") {
-    return node.endingType === "game_over" ? <Skull size={15} /> : <Sparkles size={15} />;
-  }
-  return <FileText size={15} />;
+const KIND_BADGE: Record<FlowchartNodeView["kind"], string> = {
+  start: "START",
+  branch: "선택지",
+  ending: "ENDING",
+  game_over: "GAME OVER"
+};
+
+function kindIcon(kind: FlowchartNodeView["kind"]) {
+  if (kind === "start") return <Flag size={14} />;
+  if (kind === "branch") return <GitBranch size={14} />;
+  if (kind === "ending") return <Sparkles size={14} />;
+  return <Skull size={14} />;
 }
 
-function nodeClassName(node: FlowchartNodeView): string {
-  const parts = ["bc-fc-node"];
-  if (node.visibility === "masked") {
-    parts.push("bc-fc-node-masked");
-  } else if (node.type === "branch") {
-    parts.push("bc-fc-node-branch");
-  } else if (node.type === "condition") {
-    parts.push("bc-fc-node-condition");
-  } else if (node.type === "ending") {
-    parts.push(
-      node.endingType === "game_over" ? "bc-fc-node-gameover" : "bc-fc-node-ending"
-    );
-  } else {
-    parts.push("bc-fc-node-scene");
-  }
-  if (node.isCurrent) parts.push("bc-fc-node-current");
-  if (node.jumpable) parts.push("bc-fc-node-jumpable");
-  return parts.join(" ");
+function truncate(text: string): string {
+  return text.length > LABEL_MAX ? `${text.slice(0, LABEL_MAX - 1)}…` : text;
 }
 
 /**
- * Interactive In-Game Flowchart UI rendered directly from `graph.json`
- * through `@branchcut/core`'s fog-of-war `projectFlowchart`.
+ * In-game branch map: choice and ending nodes only, auto-laid out by
+ * `@branchcut/core`'s `projectFlowchart`. Nodes are fixed; clicking one selects it,
+ * and the footer offers restarting from a visited choice or replaying a story ending.
  */
 export const FlowchartModal: React.FC<FlowchartModalProps> = ({
   bundle,
@@ -70,77 +64,62 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
   onJumpToNode,
   onClose
 }) => {
-  const [zoom, setZoom] = useState(0.88);
+  const [zoom, setZoom] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const focusRef = useRef<HTMLButtonElement | null>(null);
+
   const projection = useMemo(
     () => projectFlowchart(bundle, meta, currentNodeId),
     [bundle, meta, currentNodeId]
   );
 
-  const totalEndings = useMemo(
-    () =>
-      bundle.graph.nodes.filter(
-        (n) => n.type === "ending" && n.endingType === "ending"
-      ).length,
-    [bundle]
+  const totalEndings = projection.nodes.filter((n) => n.kind === "ending").length;
+  const seenEndings = projection.nodes.filter(
+    (n) => n.kind === "ending" && n.visibility === "visited"
+  ).length;
+
+  const width = PAD * 2 + (projection.columns - 1) * COL_W + NODE_W;
+  const height = PAD * 2 + (projection.rows - 1) * ROW_H + NODE_H;
+  const pos = (n: FlowchartNodeView) => ({
+    x: PAD + n.position.x * COL_W,
+    y: PAD + n.position.y * ROW_H
+  });
+  const nodeById = useMemo(
+    () => new Map(projection.nodes.map((n) => [n.id, n])),
+    [projection.nodes]
   );
+  const focusId =
+    projection.nodes.find((n) => n.isCurrent)?.id ?? bundle.graph.startNodeId;
+  const selected = selectedId ? nodeById.get(selectedId) : undefined;
 
-  const bounds = useMemo(() => {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const n of projection.nodes) {
-      minX = Math.min(minX, n.position.x);
-      minY = Math.min(minY, n.position.y);
-      maxX = Math.max(maxX, n.position.x + NODE_W);
-      maxY = Math.max(maxY, n.position.y + NODE_H);
-    }
-    if (!Number.isFinite(minX)) {
-      return { offsetX: 0, offsetY: 0, width: 900, height: 500 };
-    }
-    const pad = 80;
-    return {
-      offsetX: -minX + pad,
-      offsetY: -minY + pad,
-      width: Math.max(820, maxX - minX + pad * 2),
-      height: Math.max(460, maxY - minY + pad * 2)
-    };
-  }, [projection.nodes]);
-
-  const nodePosMap = useMemo(() => {
-    const map = new Map<string, { x: number; y: number }>();
-    for (const n of projection.nodes) {
-      map.set(n.id, {
-        x: n.position.x + bounds.offsetX,
-        y: n.position.y + bounds.offsetY
-      });
-    }
-    return map;
-  }, [projection.nodes, bounds]);
+  useEffect(() => {
+    focusRef.current?.scrollIntoView?.({ block: "center", inline: "center" });
+  }, []);
 
   return (
     <div className="bc-fc-backdrop" role="dialog" aria-label="분기 지도">
       <div className="bc-fc-modal">
         <div className="bc-fc-header">
           <div>
-            <h2 className="bc-fc-title">분기 지도 (Flowchart)</h2>
+            <h2 className="bc-fc-title">분기 지도</h2>
             <p className="bc-fc-subtitle">
-              방문한 분기점을 클릭하면 해당 시점으로 즉시 회귀합니다 · 엔딩{" "}
+              발견한 엔딩{" "}
               <strong>
-                {meta.unlockedEndings.length} / {totalEndings}
-              </strong>{" "}
-              · 방문 노드{" "}
-              <strong>
-                {meta.visitedNodeIds.length} / {bundle.graph.nodes.length}
-              </strong>{" "}
-              · 함정 회귀 <strong>{meta.gameOverCount}회</strong>
+                {seenEndings} / {totalEndings}
+              </strong>
             </p>
+          </div>
+          <div className="bc-fc-legend" aria-hidden="true">
+            <span className="bc-fc-legend-item bc-fc-kind-branch">선택지</span>
+            <span className="bc-fc-legend-item bc-fc-kind-ending">엔딩</span>
+            <span className="bc-fc-legend-item bc-fc-kind-game_over">게임오버</span>
+            <span className="bc-fc-legend-item bc-fc-node-masked">미발견</span>
           </div>
           <div className="bc-fc-actions">
             <button
               type="button"
               className="bc-icon-btn"
-              onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.12).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.max(0.3, Number((z - 0.15).toFixed(2))))}
               aria-label="축소"
             >
               <ZoomOut size={16} />
@@ -149,7 +128,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
             <button
               type="button"
               className="bc-icon-btn"
-              onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.12).toFixed(2))))}
+              onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.15).toFixed(2))))}
               aria-label="확대"
             >
               <ZoomIn size={16} />
@@ -165,88 +144,160 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
           </div>
         </div>
 
-        <div className="bc-fc-viewport">
-          <div
-            className="bc-fc-canvas"
-            style={{
-              width: bounds.width,
-              height: bounds.height,
-              transform: `scale(${zoom})`,
-              transformOrigin: "top left"
-            }}
-          >
-            <svg
-              className="bc-fc-svg"
-              width={bounds.width}
-              height={bounds.height}
+        <div className="bc-fc-viewport" onClick={() => setSelectedId(null)}>
+          {/* Sized wrapper so the scroll area matches the scaled canvas */}
+          <div style={{ width: width * zoom, height: height * zoom, margin: "0 auto" }}>
+            <div
+              className="bc-fc-canvas"
+              style={{ width, height, transform: `scale(${zoom})`, transformOrigin: "top left" }}
             >
-              {projection.edges.map((edge) => {
-                const s = nodePosMap.get(edge.source);
-                const t = nodePosMap.get(edge.target);
-                if (!s || !t) return null;
-                const x1 = s.x + NODE_W;
-                const y1 = s.y + NODE_H / 2;
-                const x2 = t.x;
-                const y2 = t.y + NODE_H / 2;
-                const cx = (x1 + x2) / 2;
-                const d = `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`;
+              <svg className="bc-fc-svg" width={width} height={height}>
+                <defs>
+                  <marker id="bc-fc-arrow-taken" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#f59e0b" />
+                  </marker>
+                  <marker id="bc-fc-arrow-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                    <path d="M 0 0 L 10 5 L 0 10 z" fill="#475569" />
+                  </marker>
+                </defs>
+                {projection.edges.map((edge) => {
+                  const s = nodeById.get(edge.source);
+                  const t = nodeById.get(edge.target);
+                  if (!s || !t) return null;
+                  const sp = pos(s);
+                  const tp = pos(t);
+                  const x1 = sp.x + NODE_W;
+                  const y1 = sp.y + NODE_H / 2;
+                  const x2 = tp.x - 2;
+                  const y2 = tp.y + NODE_H / 2;
+                  const bend = Math.max(60, Math.abs(x2 - x1) / 2);
+                  const c1x = x1 + bend;
+                  const c2x = x2 - bend;
+                  // Cubic bezier midpoint (t = 0.5) for the label
+                  const mx = (x1 + 3 * c1x + 3 * c2x + x2) / 8;
+                  const my = (y1 + y2) / 2;
+                  return (
+                    <g key={edge.id}>
+                      <path
+                        d={`M ${x1} ${y1} C ${c1x} ${y1}, ${c2x} ${y2}, ${x2} ${y2}`}
+                        fill="none"
+                        stroke={edge.taken ? "#f59e0b" : "#475569"}
+                        strokeWidth={edge.taken ? 2.5 : 1.8}
+                        strokeDasharray={edge.taken ? undefined : "6 5"}
+                        markerEnd={`url(#${edge.taken ? "bc-fc-arrow-taken" : "bc-fc-arrow-open"})`}
+                      />
+                      {s.kind !== "start" && (
+                        <text
+                          x={mx}
+                          y={my - 6}
+                          textAnchor="middle"
+                          className={`bc-fc-edge-label ${edge.label ? "" : "bc-fc-edge-label-masked"}`}
+                        >
+                          {edge.label ? truncate(edge.label) : "???"}
+                          {edge.label && <title>{edge.label}</title>}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+
+              {projection.nodes.map((node) => {
+                const p = pos(node);
+                const classes = [
+                  "bc-fc-node",
+                  `bc-fc-kind-${node.kind}`,
+                  node.visibility === "masked" ? "bc-fc-node-masked" : "",
+                  node.jumpable || node.replayable ? "bc-fc-node-actionable" : "",
+                  node.isCurrent ? "bc-fc-node-current" : "",
+                  node.id === selectedId ? "bc-fc-node-selected" : ""
+                ].join(" ");
                 return (
-                  <g key={edge.id}>
-                    <path
-                      d={d}
-                      fill="none"
-                      stroke={edge.taken ? "#f59e0b" : "#475569"}
-                      strokeWidth={edge.taken ? 2.5 : 2}
-                      strokeDasharray={edge.taken ? undefined : "6 5"}
-                    />
-                  </g>
+                  <button
+                    key={node.id}
+                    ref={node.id === focusId ? focusRef : undefined}
+                    type="button"
+                    className={classes}
+                    style={{ left: p.x, top: p.y, width: NODE_W, height: NODE_H }}
+                    aria-pressed={node.id === selectedId}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedId(node.id);
+                    }}
+                  >
+                    <span className="bc-fc-node-top">
+                      <span className="bc-fc-node-icon">
+                        {node.visibility === "masked" && node.kind !== "start" ? (
+                          <HelpCircle size={14} />
+                        ) : (
+                          kindIcon(node.kind)
+                        )}
+                      </span>
+                      <span>{KIND_BADGE[node.kind]}</span>
+                      {node.visibility === "visited" && node.kind === "branch" && (
+                        <span className="bc-fc-node-meta">
+                          {node.choicesTaken} / {node.choiceCount}
+                        </span>
+                      )}
+                      {node.visibility === "visited" && node.endingCode && (
+                        <span className="bc-fc-node-meta">{node.endingCode}</span>
+                      )}
+                    </span>
+                    <span className="bc-fc-node-title">
+                      {node.kind === "start" ? "처음부터" : node.title}
+                    </span>
+                  </button>
                 );
               })}
-            </svg>
-
-            {projection.nodes.map((node) => {
-              const pos = nodePosMap.get(node.id);
-              if (!pos) return null;
-              return (
-                <button
-                  key={node.id}
-                  type="button"
-                  disabled={!node.jumpable}
-                  className={nodeClassName(node)}
-                  style={{
-                    left: pos.x,
-                    top: pos.y,
-                    width: NODE_W,
-                    height: NODE_H
-                  }}
-                  onClick={() => {
-                    if (node.jumpable) {
-                      onJumpToNode(node.id);
-                    }
-                  }}
-                >
-                  <div className="bc-fc-node-top">
-                    <span className="bc-fc-node-icon">{nodeTypeIcon(node)}</span>
-                    <span className="bc-fc-node-type">
-                      {node.visibility === "masked"
-                        ? "UNEXPLORED"
-                        : node.type === "ending"
-                        ? node.endingType === "game_over"
-                          ? "GAME OVER"
-                          : "ENDING"
-                        : node.type.toUpperCase()}
-                    </span>
-                    {node.jumpable && (
-                      <span className="bc-fc-jump-pill">
-                        <RotateCcw size={11} /> 점프
-                      </span>
-                    )}
-                  </div>
-                  <div className="bc-fc-node-title">{node.title}</div>
-                </button>
-              );
-            })}
+            </div>
           </div>
+        </div>
+
+        <div className="bc-fc-footer" aria-live="polite">
+          {!selected ? (
+            <span className="bc-fc-hint">
+              지나온 선택지를 눌러 그 지점부터 다시 시작하거나, 본 엔딩을 다시 볼 수 있습니다.
+            </span>
+          ) : (
+            <>
+              <div className="bc-fc-footer-info">
+                <span className={`bc-fc-footer-badge bc-fc-kind-${selected.kind}`}>
+                  {KIND_BADGE[selected.kind]}
+                </span>
+                <strong className="bc-fc-footer-title">
+                  {selected.kind === "start" ? "처음부터" : selected.title}
+                </strong>
+                <span className="bc-fc-hint">
+                  {selected.visibility === "masked"
+                    ? "아직 도달하지 못한 곳입니다."
+                    : selected.kind === "branch"
+                      ? `고른 선택지 ${selected.choicesTaken} / ${selected.choiceCount}`
+                      : selected.kind === "game_over"
+                        ? "게임오버는 다시 볼 수 없습니다."
+                        : ""}
+                </span>
+              </div>
+              {selected.jumpable && (
+                <button
+                  type="button"
+                  className="bc-btn bc-btn-amber"
+                  onClick={() => onJumpToNode(selected.id)}
+                >
+                  <RotateCcw size={16} />
+                  {selected.kind === "start" ? "처음부터 다시 시작" : "여기서 다시 시작"}
+                </button>
+              )}
+              {selected.replayable && (
+                <button
+                  type="button"
+                  className="bc-btn bc-btn-emerald"
+                  onClick={() => onJumpToNode(selected.id)}
+                >
+                  <Play size={16} /> 엔딩 다시 보기
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

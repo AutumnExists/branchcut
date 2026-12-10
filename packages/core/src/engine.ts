@@ -789,14 +789,16 @@ export function step(
           });
           return { state, events };
         }
+        const isStoryEnding = target.type === "ending" && target.endingType === "ending";
         if (
           target.type !== "branch" &&
+          !isStoryEnding &&
           target.id !== bundle.graph.startNodeId
         ) {
           events.push({
             type: "ERROR",
             code: "NODE_NOT_JUMPABLE",
-            message: `Only visited branch nodes or the start node can be jumped to directly.`
+            message: `Only visited branch nodes, story endings (replay) or the start node can be jumped to directly.`
           });
           return { state, events };
         }

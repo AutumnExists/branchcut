@@ -246,6 +246,28 @@ describe("@branchcut/core engine", () => {
     expect(
       res.events.some((e) => e.type === "AUDIO_BGM_PLAY" && e.assetId === "bgm_alarm")
     ).toBe(true);
+
+    // Replay a seen story ending from the branch map: plays its sequence again, no duplicate unlock
+    res = step(bundle, res.state, { type: "JUMP_TO_NODE", nodeId: "e_true" });
+    expect(res.state.run.currentNodeId).toBe("e_true");
+    expect(res.state.run.phase).toBe("playing_scene");
+    res = step(bundle, res.state, { type: "ADVANCE" });
+    expect(res.state.run.phase).toBe("story_ending");
+    expect(res.state.meta.unlockedEndings).toEqual(["END_01"]);
+  });
+
+  it("refuses jumping to game-over endings and unvisited endings", () => {
+    const bundle = makeBundle();
+    let res = step(bundle, createInitialState(bundle), { type: "START" });
+    res = step(bundle, res.state, { type: "ADVANCE" });
+    res = step(bundle, res.state, { type: "ADVANCE" });
+    res = step(bundle, res.state, { type: "CHOOSE", choiceId: "c_trap" });
+    res.state.meta.unlockedFlowchart = true;
+
+    const trap = step(bundle, res.state, { type: "JUMP_TO_NODE", nodeId: "e_trap" });
+    expect(trap.events.some((e) => e.type === "ERROR" && e.code === "NODE_NOT_JUMPABLE")).toBe(true);
+    const unseen = step(bundle, res.state, { type: "JUMP_TO_NODE", nodeId: "e_true" });
+    expect(unseen.events.some((e) => e.type === "ERROR" && e.code === "NODE_NOT_VISITED")).toBe(true);
   });
 
   it("normalizes branchStack on intentional timeloop re-entry without unbounded growth", () => {

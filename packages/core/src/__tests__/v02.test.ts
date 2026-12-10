@@ -211,9 +211,10 @@ describe("@branchcut/core v0.2 parameters, conditions, loops & retry cutscene", 
     res = step(b, res.state, { type: "ADVANCE" }); // story_ending unlocked
     expect(res.state.meta.unlockedFlowchart).toBe(true);
 
-    // Project flowchart includes visited condition node
+    // Branch map hides the condition node and draws b1 -> e_win through it
     const fc = projectFlowchart(b, res.state.meta, res.state.run.currentNodeId);
-    expect(fc.nodes.some((n) => n.id === "cond1" && n.type === "condition")).toBe(true);
+    expect(fc.nodes.some((n) => n.id === "cond1")).toBe(false);
+    expect(fc.edges.some((e) => e.source === "b1" && e.target === "e_win" && e.taken)).toBe(true);
 
     // Jump to b1 from Flowchart restores b1's saved snapshot (luck=5)
     res = step(b, res.state, { type: "JUMP_TO_NODE", nodeId: "b1" });

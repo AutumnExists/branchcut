@@ -96,6 +96,7 @@ describe("@branchcut/player integration (demo-escape v0.2)", () => {
     expect(screen.getAllByText("???").length).toBeGreaterThanOrEqual(2);
 
     fireEvent.click(screen.getByRole("button", { name: /4층 비상계단 분기/ }));
+    fireEvent.click(screen.getByRole("button", { name: /여기서 다시 시작/ }));
     expect(screen.getByText(/방화문 너머에서 뜨거운 열기가/)).toBeInTheDocument();
 
     // Pick secret clock choice -> horizontal 2-panel sequence (left/right) -> Ending 2!
