@@ -67,8 +67,11 @@ export interface InspectorProps {
   readOnly?: boolean;
   onNavigateChapter?: (id: string) => void;
   onNavigateNode?: (chapterId: string, nodeId: string) => void;
-  /** Play preview: show only the beat timeline of this scene, highlighting the playing beat. */
-  previewBeat?: { sceneRef: string; index: number };
+  /**
+   * Play preview panel: show only what can be edited mid-play, i.e. the branch choices and
+   * the timeline of the playing scene (sceneRef), highlighting the playing beat.
+   */
+  preview?: { sceneRef: string | null; beatIndex: number };
 }
 
 const TRANSITIONS: TransitionType[] = ["none", "fade", "flash", "shake", "wipe_left"];
@@ -103,7 +106,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   readOnly = false,
   onNavigateChapter,
   onNavigateNode,
-  previewBeat
+  preview
 }) => {
   const selectedNode: GraphNode | null = useMemo(
     () => bundle.graph.nodes.find((n) => n.id === selectedNodeId) ?? null,
@@ -114,7 +117,7 @@ export const Inspector: React.FC<InspectorProps> = ({
     beatListRef.current
       ?.querySelector(".ed-beat-card-current")
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [previewBeat?.sceneRef, previewBeat?.index]);
+  }, [preview?.sceneRef, preview?.beatIndex]);
   const [timelineTargetState, setTimelineTargetState] = useState<{
     nodeId: string;
     target: "main" | "retry";
@@ -758,8 +761,8 @@ export const Inspector: React.FC<InspectorProps> = ({
       ? selectedNode.onRetryFromGameOver.sceneRef
       : null;
   const retrySceneEditable = !!(retrySceneRef && bundle.scenes[retrySceneRef]);
-  const activeSceneRef = previewBeat
-    ? previewBeat.sceneRef
+  const activeSceneRef = preview
+    ? preview.sceneRef
     : selectedNode.type === "scene" || selectedNode.type === "ending"
       ? timelineTarget === "retry" && retrySceneEditable
         ? retrySceneRef!
@@ -874,8 +877,8 @@ export const Inspector: React.FC<InspectorProps> = ({
   ));
 
   return (
-    <aside className={`ed-inspector ${previewBeat ? "ed-inspector-preview" : ""}`}>
-      {!previewBeat && <>
+    <aside className={`ed-inspector ${preview ? "ed-inspector-preview" : ""}`}>
+      {!preview && <>
       {selectedNode.chapterId && bundle.graph.nodes.some((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)) && <div className="ed-insp-section"><h3>{english ? "Incoming from another chapter" : "다른 챕터에서 진입"}</h3>{bundle.graph.nodes.filter((source) => source.chapterId !== selectedNode.chapterId && outgoingTargets(source).includes(selectedNode.id)).map((source) => <button key={source.id} className="ed-btn ch-link" onClick={() => source.chapterId && onNavigateNode?.(source.chapterId, source.id)}>{bundle.graph.chapters?.find((ch) => ch.id === source.chapterId)?.title}: {source.title}</button>)}</div>}
       {/* Node Header */}
       <div className="ed-insp-section">
@@ -1198,6 +1201,8 @@ export const Inspector: React.FC<InspectorProps> = ({
         </div>
       )}
 
+      </>}
+
       {/* Branch Inspector */}
       {selectedNode.type === "branch" && (
         <>
@@ -1480,13 +1485,15 @@ export const Inspector: React.FC<InspectorProps> = ({
                        />
                      );
                    })()}
-                   <button
-                     type="button"
-                     className="ed-btn ed-btn-xs ed-btn-full"
-                     onClick={() => setTimelineTarget("retry")}
-                   >
-                     <RotateCcw size={12} /> 타임라인에서 이 재시도 씬 전체 편집
-                   </button>
+                   {!preview && (
+                     <button
+                       type="button"
+                       className="ed-btn ed-btn-xs ed-btn-full"
+                       onClick={() => setTimelineTarget("retry")}
+                     >
+                       <RotateCcw size={12} /> 타임라인에서 이 재시도 씬 전체 편집
+                     </button>
+                   )}
                  </div>
                )}
            </div>
@@ -1707,8 +1714,6 @@ export const Inspector: React.FC<InspectorProps> = ({
         </>
       )}
 
-      </>}
-
       {/* Scene / Ending Beat Timeline Editor */}
       {activeSceneRef && activeScene && (
         <div className="ed-insp-section">
@@ -1727,7 +1732,7 @@ export const Inspector: React.FC<InspectorProps> = ({
               />
             </span>
           </div>
-          {retrySceneEditable && !previewBeat && (
+          {retrySceneEditable && !preview && (
             <div className="ed-retry-timeline-switch">
               <button
                 type="button"
@@ -1771,7 +1776,7 @@ export const Inspector: React.FC<InspectorProps> = ({
               <div
                 key={idx}
                 className={`ed-subcard ed-beat-card ${
-                  previewBeat?.index === idx ? "ed-beat-card-current" : ""
+                  preview?.beatIndex === idx ? "ed-beat-card-current" : ""
                 }`}
               >
                 <div className="ed-subcard-row">

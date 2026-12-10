@@ -987,19 +987,17 @@ export const App: React.FC = () => {
               showDebugHud={true}
               resolveAssetUrl={resolveAssetUrl}
               storage={previewStorage}
-              renderNodePanel={({ nodeId, sceneRef, beatIndex }) =>
-                sceneRef && (
-                  <Inspector
-                    bundle={bundle}
-                    selectedNodeId={nodeId}
-                    resolveAssetUrl={resolveAssetUrl}
-                    onUpdateBundle={commit}
-                    onDeleteNode={() => {}}
-                    onOpenAssetLibrary={(req) => setAssetLibraryReq(req)}
-                    previewBeat={{ sceneRef, index: beatIndex }}
-                  />
-                )
-              }
+              renderNodePanel={({ nodeId, sceneRef, beatIndex }) => (
+                <Inspector
+                  bundle={bundle}
+                  selectedNodeId={nodeId}
+                  resolveAssetUrl={resolveAssetUrl}
+                  onUpdateBundle={commit}
+                  onDeleteNode={() => {}}
+                  onOpenAssetLibrary={(req) => setAssetLibraryReq(req)}
+                  preview={{ sceneRef, beatIndex }}
+                />
+              )}
               onClose={() => setPreviewConfig((p) => ({ ...p, open: false }))}
             />
           </div>
