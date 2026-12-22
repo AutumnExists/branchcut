@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-BranchCut is an engine-neutral graphic novel / branching story framework: a JSON data contract, a pure state-machine core, a React VN/cutscene player, a React Flow editor, and a clean-release exporter. The README, docs and UI copy are in Korean (the editor also has an English UI toggle).
+BranchCut is an engine-neutral graphic novel / branching story framework: a JSON data contract, a pure state-machine core, a React VN/cutscene player, a React Flow editor, and a clean-release exporter. The README is in English; docs and UI copy are in Korean (the editor also has an English UI toggle).
 
 ## Commands
 
