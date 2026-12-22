@@ -17,6 +17,7 @@ import {
   ZoomIn,
   ZoomOut
 } from "lucide-react";
+import { getPlayerCopy } from "./i18n.js";
 
 export interface FlowchartModalProps {
   bundle: StoryBundle;
@@ -33,13 +34,6 @@ const COL_W = 380;
 const ROW_H = 104;
 const PAD = 40;
 const LABEL_MAX = 12;
-
-const KIND_BADGE: Record<FlowchartNodeView["kind"], string> = {
-  start: "START",
-  branch: "선택지",
-  ending: "ENDING",
-  game_over: "GAME OVER"
-};
 
 function kindIcon(kind: FlowchartNodeView["kind"]) {
   if (kind === "start") return <Flag size={14} />;
@@ -67,6 +61,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const focusRef = useRef<HTMLButtonElement | null>(null);
+  const copy = useMemo(() => getPlayerCopy(bundle.project.locale), [bundle.project.locale]);
 
   const projection = useMemo(
     () => projectFlowchart(bundle, meta, currentNodeId),
@@ -97,30 +92,30 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
   }, []);
 
   return (
-    <div className="bc-fc-backdrop" role="dialog" aria-label="분기 지도">
+    <div className="bc-fc-backdrop" role="dialog" aria-label={copy.flowchartAria}>
       <div className="bc-fc-modal">
         <div className="bc-fc-header">
           <div>
-            <h2 className="bc-fc-title">분기 지도</h2>
+            <h2 className="bc-fc-title">{copy.flowchartTitle}</h2>
             <p className="bc-fc-subtitle">
-              발견한 엔딩{" "}
+              {copy.seenEndingsLabel}{" "}
               <strong>
                 {seenEndings} / {totalEndings}
               </strong>
             </p>
           </div>
           <div className="bc-fc-legend" aria-hidden="true">
-            <span className="bc-fc-legend-item bc-fc-kind-branch">선택지</span>
-            <span className="bc-fc-legend-item bc-fc-kind-ending">엔딩</span>
-            <span className="bc-fc-legend-item bc-fc-kind-game_over">게임오버</span>
-            <span className="bc-fc-legend-item bc-fc-node-masked">미발견</span>
+            <span className="bc-fc-legend-item bc-fc-kind-branch">{copy.legendBranch}</span>
+            <span className="bc-fc-legend-item bc-fc-kind-ending">{copy.legendEnding}</span>
+            <span className="bc-fc-legend-item bc-fc-kind-game_over">{copy.legendGameOver}</span>
+            <span className="bc-fc-legend-item bc-fc-node-masked">{copy.legendMasked}</span>
           </div>
           <div className="bc-fc-actions">
             <button
               type="button"
               className="bc-icon-btn"
               onClick={() => setZoom((z) => Math.max(0.3, Number((z - 0.15).toFixed(2))))}
-              aria-label="축소"
+              aria-label={copy.zoomOutAria}
             >
               <ZoomOut size={16} />
             </button>
@@ -129,7 +124,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
               type="button"
               className="bc-icon-btn"
               onClick={() => setZoom((z) => Math.min(1.5, Number((z + 0.15).toFixed(2))))}
-              aria-label="확대"
+              aria-label={copy.zoomInAria}
             >
               <ZoomIn size={16} />
             </button>
@@ -137,7 +132,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
               type="button"
               className="bc-icon-btn bc-fc-close"
               onClick={onClose}
-              aria-label="닫기"
+              aria-label={copy.closeAria}
             >
               <X size={18} />
             </button>
@@ -233,7 +228,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
                           kindIcon(node.kind)
                         )}
                       </span>
-                      <span>{KIND_BADGE[node.kind]}</span>
+                      <span>{copy.kindBadge[node.kind]}</span>
                       {node.visibility === "visited" && node.kind === "branch" && (
                         <span className="bc-fc-node-meta">
                           {node.choicesTaken} / {node.choiceCount}
@@ -244,7 +239,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
                       )}
                     </span>
                     <span className="bc-fc-node-title">
-                      {node.kind === "start" ? "처음부터" : node.title}
+                      {node.kind === "start" ? copy.startNodeLabel : node.title}
                     </span>
                   </button>
                 );
@@ -256,24 +251,24 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
         <div className="bc-fc-footer" aria-live="polite">
           {!selected ? (
             <span className="bc-fc-hint">
-              지나온 선택지를 눌러 그 지점부터 다시 시작하거나, 본 엔딩을 다시 볼 수 있습니다.
+              {copy.flowchartHint}
             </span>
           ) : (
             <>
               <div className="bc-fc-footer-info">
                 <span className={`bc-fc-footer-badge bc-fc-kind-${selected.kind}`}>
-                  {KIND_BADGE[selected.kind]}
+                  {copy.kindBadge[selected.kind]}
                 </span>
                 <strong className="bc-fc-footer-title">
-                  {selected.kind === "start" ? "처음부터" : selected.title}
+                  {selected.kind === "start" ? copy.startNodeLabel : selected.title}
                 </strong>
                 <span className="bc-fc-hint">
                   {selected.visibility === "masked"
-                    ? "아직 도달하지 못한 곳입니다."
+                    ? copy.maskedNodeHint
                     : selected.kind === "branch"
-                      ? `고른 선택지 ${selected.choicesTaken} / ${selected.choiceCount}`
+                      ? copy.choicesTakenHint(selected.choicesTaken ?? 0, selected.choiceCount ?? 0)
                       : selected.kind === "game_over"
-                        ? "게임오버는 다시 볼 수 없습니다."
+                        ? copy.gameOverNoReplayHint
                         : ""}
                 </span>
               </div>
@@ -284,7 +279,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
                   onClick={() => onJumpToNode(selected.id)}
                 >
                   <RotateCcw size={16} />
-                  {selected.kind === "start" ? "처음부터 다시 시작" : "여기서 다시 시작"}
+                  {selected.kind === "start" ? copy.restartFromBeginning : copy.restartHere}
                 </button>
               )}
               {selected.replayable && (
@@ -293,7 +288,7 @@ export const FlowchartModal: React.FC<FlowchartModalProps> = ({
                   className="bc-btn bc-btn-emerald"
                   onClick={() => onJumpToNode(selected.id)}
                 >
-                  <Play size={16} /> 엔딩 다시 보기
+                  <Play size={16} /> {copy.replayEnding}
                 </button>
               )}
             </>

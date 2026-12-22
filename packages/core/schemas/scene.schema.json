@@ -15,6 +15,7 @@
             "type": "object",
             "required": ["type", "text"],
             "properties": {
+              "id": { "type": "string", "minLength": 1 },
               "type": { "const": "vn" },
               "bg": { "type": ["string", "null"] },
               "bgm": { "type": ["string", "null"] },
@@ -43,6 +44,7 @@
             "type": "object",
             "required": ["type", "mode", "image"],
             "properties": {
+              "id": { "type": "string", "minLength": 1 },
               "type": { "const": "cutscene" },
               "mode": { "const": "fullscreen_cg" },
               "image": { "type": "string" },
@@ -55,6 +57,7 @@
             "type": "object",
             "required": ["type", "mode", "panels"],
             "properties": {
+              "id": { "type": "string", "minLength": 1 },
               "type": { "const": "cutscene" },
               "mode": { "const": "panel_sequence" },
               "transition": { "enum": ["none", "fade", "flash", "shake", "wipe_left"] },
@@ -78,6 +81,7 @@
             "type": "object",
             "required": ["type"],
             "properties": {
+              "id": { "type": "string", "minLength": 1 },
               "type": { "const": "audio" },
               "bgm": { "type": ["string", "null"] },
               "sfx": { "type": "string" },
@@ -88,6 +92,7 @@
             "type": "object",
             "required": ["type", "durationMs"],
             "properties": {
+              "id": { "type": "string", "minLength": 1 },
               "type": { "const": "wait" },
               "durationMs": { "type": "number", "minimum": 0 }
             }

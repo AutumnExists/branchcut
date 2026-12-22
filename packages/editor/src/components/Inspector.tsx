@@ -8,6 +8,7 @@ import {
   getImageAssetPath,
   getImageAssetTags,
   outgoingTargets,
+  remapSceneBeatLocaleKeys,
   resolveStaticStageAtNode,
   type Beat,
   type BranchNode,
@@ -61,6 +62,7 @@ import { ProjectSettingsFields } from "./ProjectSettings.js";
 
 export interface InspectorProps {
   bundle: StoryBundle;
+  english?: boolean;
   selectedNodeId: string | null;
   resolveAssetUrl: (rel: string) => string;
   onUpdateBundle: (updater: (prev: StoryBundle) => StoryBundle) => void;
@@ -100,6 +102,7 @@ const COMPARE_OPS: CompareOp[] = [">=", ">", "<=", "<", "==", "!="];
 
 export const Inspector: React.FC<InspectorProps> = ({
   bundle,
+  english: englishProp,
   selectedNodeId,
   resolveAssetUrl,
   onUpdateBundle,
@@ -131,7 +134,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   const charIds = Object.keys(bundle.project.assets.characters);
   const varIds = Object.keys(bundle.project.variables);
   const sceneRefs = Object.keys(bundle.scenes);
-  const english = bundle.project.locale.toLowerCase().startsWith("en");
+  const english = englishProp ?? bundle.project.locale.toLowerCase().startsWith("en");
 
   const getAudioFirstPath = (audioId: string | null | undefined): string | null => {
     if (!audioId) return null;
@@ -627,6 +630,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           <h3 className="ed-insp-heading">{english ? "Project Settings" : "프로젝트 설정"}</h3>
           <ProjectSettingsFields
             bundle={bundle}
+            english={english}
             resolveAssetUrl={resolveAssetUrl}
             onUpdateBundle={onUpdateBundle}
           />
@@ -675,12 +679,18 @@ export const Inspector: React.FC<InspectorProps> = ({
         id: selectedNode.id,
         beats: []
       };
+      const nextScene = updater(existing);
+      const nextLocales =
+        prev.locales && nextScene.beats !== existing.beats
+          ? remapSceneBeatLocaleKeys(prev.locales, existing.id, existing.beats, nextScene.beats)
+          : prev.locales;
       return {
         ...prev,
         scenes: {
           ...prev.scenes,
-          [sceneRef]: updater(existing)
-        }
+          [sceneRef]: nextScene
+        },
+        ...(nextLocales !== undefined ? { locales: nextLocales } : {})
       };
     });
   };

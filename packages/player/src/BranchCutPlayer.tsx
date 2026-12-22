@@ -4,10 +4,14 @@ import {
   CHARACTER_GROUP_LAYOUT,
   createInitialState,
   evaluateBranchChoices,
+  getAvailableLocales,
   getCurrentBeat,
+  getDefaultLocale,
   getImageAssetPath,
+  getLocaleDisplayName,
   layoutStageCharacters,
   resolveCharacterExpressionPath,
+  resolveLocalizedBundle,
   resumeFromRun,
   step,
   type EngineCommand,
@@ -30,13 +34,15 @@ import {
   Sparkles,
   X,
   ChevronRight,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Globe
 } from "lucide-react";
 import { StoryAudioEngine, type AssetUrlResolver } from "./audio.js";
 import { AssetPreloader } from "./preloader.js";
 import { AssetVisual } from "./AssetVisual.js";
 import { FlowchartModal } from "./FlowchartModal.js";
 import { characterTransform } from "./framing.js";
+import { getPlayerCopy } from "./i18n.js";
 
 export interface BranchCutPlayerProps {
   bundle: StoryBundle;
@@ -52,6 +58,10 @@ export interface BranchCutPlayerProps {
   storage?: SaveStorageAdapter;
   /** Disable typewriter animation (useful for fast testing or accessibility). */
   instantText?: boolean;
+  /** Controlled active locale code. */
+  locale?: string;
+  /** Callback when the user switches language inside the player. */
+  onLocaleChange?: (locale: string) => void;
   /** Show live hidden-parameter Debug HUD (default false for game builds; true in Editor preview). */
   showDebugHud?: boolean;
   /** Optional close button handler when embedded inside Editor modal. */
@@ -98,6 +108,8 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   resolveAssetUrl = (p) => p,
   storage,
   instantText = false,
+  locale,
+  onLocaleChange,
   showDebugHud = false,
   onClose,
   renderNodePanel,
@@ -117,7 +129,44 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   const [debugHudExpanded, setDebugHudExpanded] = useState(showDebugHud);
   const [activeTransition, setActiveTransition] = useState<TransitionType>("none");
   const [revealedChars, setRevealedChars] = useState(0);
-  const [lastUnlockToast, setLastUnlockToast] = useState<string | null>(null);
+  const [flowchartUnlockedBanner, setFlowchartUnlockedBanner] = useState(false);
+  const availableLocales = useMemo(() => getAvailableLocales(bundle), [bundle]);
+  const defaultLocale = getDefaultLocale(bundle);
+  const [internalLocale, setInternalLocale] = useState<string>(() => {
+    if (!showDebugHud) {
+      try {
+        const saved = window.localStorage?.getItem(`bc_locale_${bundle.project.id}`);
+        if (saved && availableLocales.includes(saved)) return saved;
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return defaultLocale;
+  });
+  useEffect(() => {
+    if (!availableLocales.includes(internalLocale)) {
+      setInternalLocale(defaultLocale);
+    }
+  }, [availableLocales, internalLocale, defaultLocale]);
+  const activeLocale =
+    locale && availableLocales.includes(locale) ? locale : internalLocale;
+  const handleLocaleChange = (nextLocale: string) => {
+    if (!availableLocales.includes(nextLocale)) return;
+    setInternalLocale(nextLocale);
+    if (!showDebugHud) {
+      try {
+        window.localStorage?.setItem(`bc_locale_${bundle.project.id}`, nextLocale);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    onLocaleChange?.(nextLocale);
+  };
+  const displayBundle = useMemo(
+    () => resolveLocalizedBundle(bundle, activeLocale),
+    [bundle, activeLocale]
+  );
+  const copy = useMemo(() => getPlayerCopy(activeLocale), [activeLocale]);
 
   const entryRef = useRef<NodeEntry | null>(null);
 
@@ -202,7 +251,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
             break;
           case "ENDING_UNLOCKED":
             if (ev.flowchartUnlockedNow) {
-              setLastUnlockToast("분기 지도(Flowchart)가 해금되었습니다!");
+              setFlowchartUnlockedBanner(true);
             }
             break;
           case "META_SAVE_REQUIRED":
@@ -255,7 +304,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         else audioRef.current?.stopBgm();
       }
     },
-    [bundle, clearWaitTimer, storageAdapter]
+    [bundle, clearWaitTimer, copy.flowchartUnlockedToast, storageAdapter]
   );
 
   const stepBack = useCallback(() => {
@@ -330,23 +379,33 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
     [bundle, engineState.run.currentNodeId]
   );
 
+  const displayNode: GraphNode | undefined = useMemo(
+    () => displayBundle.graph.nodes.find((n) => n.id === engineState.run.currentNodeId),
+    [displayBundle, engineState.run.currentNodeId]
+  );
+
   const currentBeat = useMemo(
     () => getCurrentBeat(bundle, engineState),
     [bundle, engineState]
   );
 
+  const displayBeat = useMemo(
+    () => getCurrentBeat(displayBundle, engineState),
+    [displayBundle, engineState]
+  );
+
   const activeText = useMemo(() => {
-    if (!currentBeat) return "";
-    if (currentBeat.type === "vn") return currentBeat.text;
-    if (currentBeat.type === "cutscene" && currentBeat.mode === "fullscreen_cg") {
-      return currentBeat.caption ?? "";
+    if (!displayBeat) return "";
+    if (displayBeat.type === "vn") return displayBeat.text;
+    if (displayBeat.type === "cutscene" && displayBeat.mode === "fullscreen_cg") {
+      return displayBeat.caption ?? "";
     }
-    if (currentBeat.type === "cutscene" && currentBeat.mode === "panel_sequence") {
-      const panel = currentBeat.panels[engineState.run.currentSubStepIndex];
+    if (displayBeat.type === "cutscene" && displayBeat.mode === "panel_sequence") {
+      const panel = displayBeat.panels[engineState.run.currentSubStepIndex];
       return panel?.caption ?? "";
     }
     return "";
-  }, [currentBeat, engineState.run.currentSubStepIndex]);
+  }, [displayBeat, engineState.run.currentSubStepIndex]);
 
   // Typewriter reveal effect
   useEffect(() => {
@@ -457,20 +516,20 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
   };
 
   const resolveSpeakerInfo = () => {
-    if (!currentBeat || currentBeat.type !== "vn") {
+    if (!displayBeat || displayBeat.type !== "vn") {
       return { name: null as string | null, color: undefined as string | undefined };
     }
-    if (currentBeat.speakerCharacterId) {
-      const char = bundle.project.assets.characters[currentBeat.speakerCharacterId];
+    if (displayBeat.speakerCharacterId) {
+      const char = displayBundle.project.assets.characters[displayBeat.speakerCharacterId];
       if (char) {
-        return { name: currentBeat.speaker?.trim() || char.name, color: char.themeColor };
+        return { name: displayBeat.speaker?.trim() || char.name, color: char.themeColor };
       }
     }
-    if (currentBeat.speaker) {
-      const matchedChar = Object.values(bundle.project.assets.characters).find(
-        (c) => c.name === currentBeat.speaker
+    if (displayBeat.speaker) {
+      const matchedChar = Object.values(displayBundle.project.assets.characters).find(
+        (c) => c.name === displayBeat.speaker
       );
-      return { name: currentBeat.speaker, color: matchedChar?.themeColor };
+      return { name: displayBeat.speaker, color: matchedChar?.themeColor };
     }
     return { name: null, color: undefined };
   };
@@ -488,14 +547,19 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
   // Speaker focus: a character id, or a non-character speaker name (an off-stage voice dims everyone).
   const speakerKey =
-    engineState.run.phase === "playing_scene" && currentBeat?.type === "vn"
-      ? currentBeat.speakerCharacterId ??
-        Object.entries(bundle.project.assets.characters).find(
-          ([, c]) => c.name === currentBeat.speaker
+    engineState.run.phase === "playing_scene" && displayBeat?.type === "vn"
+      ? displayBeat.speakerCharacterId ??
+        Object.entries(displayBundle.project.assets.characters).find(
+          ([, c]) => c.name === displayBeat.speaker
         )?.[0] ??
-        (currentBeat.speaker?.trim() || null)
+        (displayBeat.speaker?.trim() || null)
       : null;
   const charLayouts = layoutStageCharacters(engineState.run.stage.characters, speakerKey);
+
+  const chapterBadge =
+    (displayNode?.chapterId
+      ? displayBundle.graph.chapters?.find((c) => c.id === displayNode.chapterId)?.title
+      : undefined) ?? displayNode?.chapter;
 
   const toggleMute = () => {
     const next = !muted;
@@ -514,27 +578,43 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
       {/* Top HUD */}
       <header className="bc-hud">
         <div className="bc-hud-left">
-          <span className="bc-hud-title">{bundle.project.title}</span>
-          {currentNode?.chapter && (
-            <span className="bc-hud-chip">{currentNode.chapter}</span>
+          <span className="bc-hud-title">{displayBundle.project.title}</span>
+          {chapterBadge && (
+            <span className="bc-hud-chip">{chapterBadge}</span>
           )}
-          {currentNode && (
-            <span className="bc-hud-node-name">{currentNode.title}</span>
+          {displayNode && (
+            <span className="bc-hud-node-name">{displayNode.title}</span>
           )}
           {engineState.run.activeSceneRefOverride && (
-            <span className="bc-hud-chip bc-hud-chip-dejavu">↺ 재시도 컷신</span>
+            <span className="bc-hud-chip bc-hud-chip-dejavu">{copy.retryCutsceneBadge}</span>
           )}
         </div>
         <div className="bc-hud-right">
+          {availableLocales.length > 1 && (
+            <label className="bc-hud-locale">
+              <Globe size={14} aria-hidden="true" />
+              <select
+                aria-label={copy.languageAria}
+                value={activeLocale}
+                onChange={(e) => handleLocaleChange(e.target.value)}
+              >
+                {availableLocales.map((code) => (
+                  <option key={code} value={code}>
+                    {getLocaleDisplayName(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {showDebugHud && (
             <button
               type="button"
               className={`bc-hud-btn ${debugHudExpanded ? "bc-hud-btn-debug-on" : ""}`}
               onClick={() => setDebugHudExpanded((v) => !v)}
-              title="디버그 HUD 토글 (히든 파라미터 · 현재 노드 정보) · Backspace: 이전 단계로"
+              title={copy.debugHudToggleTitle}
             >
               <SlidersHorizontal size={14} />
-              <span>디버그 HUD</span>
+              <span>{copy.debugHudLabel}</span>
             </button>
           )}
           <button
@@ -543,31 +623,31 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
             disabled={!canOpenFlowchart}
             title={
               canOpenFlowchart
-                ? "분기 지도 열기 (F)"
-                : "첫 엔딩을 달성하면 분기 지도가 해금됩니다"
+                ? copy.flowchartOpenTitle
+                : copy.flowchartLockedTitle
             }
             onClick={() => setFlowchartOpen(true)}
           >
             {canOpenFlowchart ? <GitBranch size={15} /> : <Lock size={15} />}
-            <span>분기 지도</span>
+            <span>{copy.flowchartLabel}</span>
           </button>
           <button
             type="button"
             className="bc-hud-btn"
             onClick={() => {
-              setLastUnlockToast(null);
+              setFlowchartUnlockedBanner(false);
               dispatch({ type: "RESET_RUN" });
             }}
-            title="처음부터 다시 플레이"
+            title={copy.restartTitle}
           >
             <RotateCcw size={15} />
-            <span>처음부터</span>
+            <span>{copy.restartLabel}</span>
           </button>
           <button
             type="button"
             className="bc-icon-btn"
             onClick={toggleMute}
-            aria-label={muted ? "음소거 해제" : "음소거"}
+            aria-label={muted ? copy.unmuteAria : copy.muteAria}
           >
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
@@ -576,7 +656,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
               type="button"
               className="bc-icon-btn bc-close-btn"
               onClick={onClose}
-              aria-label="플레이어 닫기"
+              aria-label={copy.closePlayerAria}
             >
               <X size={17} />
             </button>
@@ -586,11 +666,11 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
       {/* Editor Preview Only: Live Hidden Parameter Debug HUD */}
       {showDebugHud && debugHudExpanded && (
-        <div className="bc-debug-hud" aria-label="히든 파라미터 디버그 HUD">
+        <div className="bc-debug-hud" aria-label={copy.debugHudAria}>
           <span className="bc-debug-label">PARAMS (INT)</span>
           {Object.keys(bundle.project.variables).length === 0 ? (
             <span className="bc-debug-empty">
-              정의된 히든 파라미터 없음 (에셋 라이브러리 → 파라미터 탭에서 추가)
+              {copy.noVariablesDefined}
             </span>
           ) : (
             <div className="bc-debug-items">
@@ -605,7 +685,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     <button
                       type="button"
                       className="bc-debug-step"
-                      aria-label={`${def.label} 감소`}
+                      aria-label={copy.decreaseParam(def.label)}
                       onClick={() =>
                         dispatch({
                           type: "SET_VARIABLE_DEBUG",
@@ -619,7 +699,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     <input
                       type="number"
                       step={1}
-                      aria-label={`${def.label} 값`}
+                      aria-label={copy.paramValue(def.label)}
                       className="bc-debug-input"
                       value={val}
                       onChange={(e) => {
@@ -636,7 +716,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     <button
                       type="button"
                       className="bc-debug-step"
-                      aria-label={`${def.label} 증가`}
+                      aria-label={copy.increaseParam(def.label)}
                       onClick={() =>
                         dispatch({
                           type: "SET_VARIABLE_DEBUG",
@@ -691,7 +771,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         {(currentBeat?.type !== "cutscene" || engineState.run.phase !== "playing_scene") && (
           <div className="bc-layer-chars">
             {engineState.run.stage.characters.map((ch, i) => {
-              const charDef = bundle.project.assets.characters[ch.id];
+              const charDef = displayBundle.project.assets.characters[ch.id];
               const layout = charLayouts[i]!;
               return (
                 <div
@@ -724,20 +804,20 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
         {/* Cutscene Layer: Fullscreen CG */}
         {engineState.run.phase === "playing_scene" &&
-          currentBeat?.type === "cutscene" &&
-          currentBeat.mode === "fullscreen_cg" && (
+          displayBeat?.type === "cutscene" &&
+          displayBeat.mode === "fullscreen_cg" && (
             <div className="bc-layer-cutscene">
               <AssetVisual
-                src={resolveCgUrl(currentBeat.image)}
-                alt={currentBeat.caption ?? currentBeat.image}
-                assetId={currentBeat.image}
+                src={resolveCgUrl(displayBeat.image)}
+                alt={displayBeat.caption ?? displayBeat.image}
+                assetId={displayBeat.image}
                 kind="cg"
                 className="bc-cg-img"
               />
-              {currentBeat.caption && (
+              {displayBeat.caption && (
                 <div className="bc-caption-bar">
                   <p>{activeText.slice(0, revealedChars)}</p>
-                  {!isTyping && <span className="bc-advance-hint">클릭하여 계속 ▸</span>}
+                  {!isTyping && <span className="bc-advance-hint">{copy.clickToContinue}</span>}
                 </div>
               )}
             </div>
@@ -745,10 +825,10 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
         {/* Cutscene Layer: Graphic Novel Panel Sequence */}
         {engineState.run.phase === "playing_scene" &&
-          currentBeat?.type === "cutscene" &&
-          currentBeat.mode === "panel_sequence" && (() => {
-            const layouts = currentBeat.panels.map((p) => p.layout);
-            const isQuad = currentBeat.panels.length >= 4;
+          displayBeat?.type === "cutscene" &&
+          displayBeat.mode === "panel_sequence" && (() => {
+            const layouts = displayBeat.panels.map((p) => p.layout);
+            const isQuad = displayBeat.panels.length >= 4;
             const allVertical =
               !isQuad &&
               layouts.length > 0 &&
@@ -774,17 +854,17 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     hasTop ? "bc-has-top" : ""
                   } ${hasBottom ? "bc-has-bottom" : ""}`}
                 >
-                  {currentBeat.panels.map((panel, idx) => {
+                  {displayBeat.panels.map((panel, idx) => {
                     const revealed = idx <= engineState.run.currentSubStepIndex;
                     const active = idx === engineState.run.currentSubStepIndex;
                     if (!revealed) return null;
                     const uniqueVertical =
                       allVertical &&
-                      currentBeat.panels.length === 2 &&
+                      displayBeat.panels.length === 2 &&
                       layouts[0] !== layouts[1];
                     const uniqueHorizontal =
                       allHorizontal &&
-                      currentBeat.panels.length === 2 &&
+                      displayBeat.panels.length === 2 &&
                       layouts[0] !== layouts[1];
                     const pinClass =
                       gridMode === "comic" || uniqueVertical || uniqueHorizontal
@@ -815,10 +895,10 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                 </div>
                 <div className="bc-panel-footer">
                   <span>
-                    패널 {engineState.run.currentSubStepIndex + 1} / {currentBeat.panels.length}
+                    {copy.panelProgress(engineState.run.currentSubStepIndex + 1, displayBeat.panels.length)}
                   </span>
                   <span className="bc-advance-hint">
-                    클릭 또는 Space로 다음 컷 ▸
+                    {copy.panelNextHint}
                   </span>
                 </div>
               </div>
@@ -847,7 +927,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
               <p className="bc-dialogue-text">{activeText.slice(0, revealedChars)}</p>
               <div className="bc-dialogue-footer">
                 <span className="bc-advance-hint">
-                  {isTyping ? "클릭하여 즉시 표시" : "클릭 / Space ▸"}
+                  {isTyping ? copy.clickImmediate : copy.clickSpaceHint}
                 </span>
               </div>
             </div>
@@ -861,9 +941,9 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
 
         {/* Branch Choice Overlay */}
         {engineState.run.phase === "branch_choice" &&
-          currentNode?.type === "branch" && (() => {
+          displayNode?.type === "branch" && (() => {
             const evaluated = evaluateBranchChoices(
-              currentNode,
+              displayNode,
               engineState.run.variables
             );
             return (
@@ -873,12 +953,12 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
               >
                 <div className="bc-choice-panel">
                   <div className="bc-choice-eyebrow">
-                    <GitBranch size={14} /> BRANCH · {currentNode.title}
+                    <GitBranch size={14} /> BRANCH · {displayNode.title}
                   </div>
-                  <h2 className="bc-choice-prompt">{currentNode.prompt}</h2>
+                  <h2 className="bc-choice-prompt">{displayNode.prompt}</h2>
                   {evaluated.usedSoftLockFallback && showDebugHud && (
                     <div className="bc-debug-fallback-warn">
-                      [디버그] 모든 선택지가 조건 미충족 상태여서 소프트락 방어 폴백이 활성화되었습니다.
+                      {copy.debugSoftLockWarn}
                     </div>
                   )}
                   <div className="bc-choice-list">
@@ -908,10 +988,10 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                             )}
                           </span>
                           {locked ? (
-                            <span className="bc-choice-locked-tag">잠김</span>
+                            <span className="bc-choice-locked-tag">{copy.lockedTag}</span>
                           ) : seen ? (
                             <span className="bc-choice-seen-tag">
-                              <Check size={13} /> 선택함
+                              <Check size={13} /> {copy.selectedTag}
                             </span>
                           ) : (
                             <ChevronRight size={16} className="bc-choice-arrow" />
@@ -926,18 +1006,18 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
           })()}
 
         {/* Game Over Overlay */}
-        {engineState.run.phase === "game_over" && currentNode?.type === "ending" && (
+        {engineState.run.phase === "game_over" && displayNode?.type === "ending" && (
           <div
             className="bc-ending-overlay bc-ending-gameover"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bc-ending-card">
               <div className="bc-ending-badge bc-badge-crimson">
-                <Skull size={16} /> GAME OVER · {currentNode.endingCode}
+                <Skull size={16} /> GAME OVER · {displayNode.endingCode}
               </div>
-              <h2 className="bc-ending-title">{currentNode.title}</h2>
+              <h2 className="bc-ending-title">{displayNode.title}</h2>
               <p className="bc-ending-desc">
-                치명적인 함정에 걸렸습니다. 직전 분기점으로 즉시 되돌아가 다른 선택을 시도할 수 있습니다.
+                {copy.gameOverDesc}
               </p>
               <div className="bc-ending-actions">
                 {bundle.project.rewind.allowGameOverRetry && (
@@ -946,7 +1026,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     className="bc-btn bc-btn-crimson"
                     onClick={() => dispatch({ type: "RETRY_LAST_BRANCH" })}
                   >
-                    <RotateCcw size={16} /> 직전 분기점으로 돌아가기
+                    <RotateCcw size={16} /> {copy.retryLastBranch}
                   </button>
                 )}
                 {canOpenFlowchart && (
@@ -955,7 +1035,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     className="bc-btn bc-btn-secondary"
                     onClick={() => setFlowchartOpen(true)}
                   >
-                    <GitBranch size={16} /> 분기 지도 열기
+                    <GitBranch size={16} /> {copy.openFlowchart}
                   </button>
                 )}
               </div>
@@ -964,21 +1044,23 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
         )}
 
         {/* Story Ending Overlay */}
-        {engineState.run.phase === "story_ending" && currentNode?.type === "ending" && (
+        {engineState.run.phase === "story_ending" && displayNode?.type === "ending" && (
           <div
             className="bc-ending-overlay bc-ending-story"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bc-ending-card">
               <div className="bc-ending-badge bc-badge-emerald">
-                <Sparkles size={16} /> STORY ENDING · {currentNode.endingCode}
+                <Sparkles size={16} /> STORY ENDING · {displayNode.endingCode}
               </div>
-              <h2 className="bc-ending-title">{currentNode.title}</h2>
-              {lastUnlockToast && (
-                <div className="bc-unlock-banner">{lastUnlockToast}</div>
+              <h2 className="bc-ending-title">{displayNode.title}</h2>
+              {flowchartUnlockedBanner && (
+                <div className="bc-unlock-banner">{copy.flowchartUnlockedToast}</div>
               )}
               <p className="bc-ending-desc">
-                달성한 엔딩: <strong>{engineState.meta.unlockedEndings.length}</strong>개 · 이제 분기 지도에서 지나온 선택지로 돌아가 숨겨진 결말을 찾거나, 본 엔딩을 다시 볼 수 있습니다.
+                {copy.unlockedEndingsPrefix}
+                <strong>{engineState.meta.unlockedEndings.length}</strong>
+                {copy.unlockedEndingsSuffix}
               </p>
               <div className="bc-ending-actions">
                 {canOpenFlowchart && (
@@ -987,18 +1069,18 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
                     className="bc-btn bc-btn-emerald"
                     onClick={() => setFlowchartOpen(true)}
                   >
-                    <GitBranch size={16} /> 분기 지도 열기
+                    <GitBranch size={16} /> {copy.openFlowchart}
                   </button>
                 )}
                 <button
                   type="button"
                   className="bc-btn bc-btn-secondary"
                   onClick={() => {
-                    setLastUnlockToast(null);
+                    setFlowchartUnlockedBanner(false);
                     dispatch({ type: "RESET_RUN" });
                   }}
                 >
-                  <RotateCcw size={16} /> 처음부터 다시 플레이
+                  <RotateCcw size={16} /> {copy.playAgainFromStart}
                 </button>
               </div>
             </div>
@@ -1011,7 +1093,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
       {showDebugHud && debugHudExpanded && (
         <aside
           className={`bc-node-info ${renderNodePanel ? "bc-node-info-wide" : ""}`}
-          aria-label="현재 노드 정보"
+          aria-label={copy.nodeInfoAria}
         >
           <span className="bc-debug-label">NODE</span>
           {currentNode ? (
@@ -1105,7 +1187,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
               </dd>
             </dl>
           ) : (
-            <span className="bc-debug-empty">노드 없음</span>
+            <span className="bc-debug-empty">{copy.noNode}</span>
           )}
           {renderNodePanel &&
             currentNode &&
@@ -1124,7 +1206,7 @@ export const BranchCutPlayer: React.FC<BranchCutPlayerProps> = ({
       {/* In-Game Flowchart Modal */}
       {flowchartOpen && (
         <FlowchartModal
-          bundle={bundle}
+          bundle={displayBundle}
           meta={engineState.meta}
           currentNodeId={engineState.run.currentNodeId}
           onJumpToNode={(nodeId) => {

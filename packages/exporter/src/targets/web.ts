@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { zipSync, type Zippable } from "fflate";
-import { pruneBundleForExport, validateBundle } from "@branchcut/core";
+import {
+  getDefaultLocale,
+  pruneBundleForExport,
+  resolveLocalizedBundle,
+  validateBundle
+} from "@branchcut/core";
 import { loadProjectFromDir, resolveSafeChildPath, walkFilesRelative } from "../projects.js";
 import type { ExportOptions, ExportResult, ExportTargetDescriptor } from "../types.js";
 
@@ -44,9 +49,10 @@ function resolveDefaultRuntimeDir(): string {
   );
 }
 
-export function buildStandaloneIndexHtml(title: string): string {
+export function buildStandaloneIndexHtml(title: string, locale = "ko-KR"): string {
+  const htmlLang = locale.toLowerCase().startsWith("en") ? "en" : "ko";
   return `<!doctype html>
-<html lang="ko">
+<html lang="${htmlLang}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -117,7 +123,9 @@ export function exportWebTarget(options: ExportOptions): ExportResult {
   };
 
   // 1. Minimal standalone shell (zero editor, zero raw JSON folder)
-  writeOut("index.html", buildStandaloneIndexHtml(prunedBundle.project.title));
+  const defaultLocale = getDefaultLocale(prunedBundle);
+  const defaultLocalized = resolveLocalizedBundle(prunedBundle, defaultLocale);
+  writeOut("index.html", buildStandaloneIndexHtml(defaultLocalized.project.title, defaultLocale));
   writeOut("runtime.js", fs.readFileSync(runtimeJsSrc));
   writeOut("runtime.css", fs.readFileSync(runtimeCssSrc));
   writeOut("story-data.js", buildStoryDataScript(prunedBundle));

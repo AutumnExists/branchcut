@@ -1,15 +1,20 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  getAvailableLocales,
+  getDefaultLocale,
   getImageAssetPath,
+  getLocaleDisplayName,
+  resolveLocalizedBundle,
   resumeFromRun,
   type RunSession,
   type SaveStorageAdapter,
   type StoryBundle
 } from "@branchcut/core";
-import { Lock, RotateCcw } from "lucide-react";
+import { Globe, Lock, RotateCcw, X } from "lucide-react";
 import type { AssetUrlResolver } from "./audio.js";
 import { BranchCutPlayer } from "./BranchCutPlayer.js";
 import { FlowchartModal } from "./FlowchartModal.js";
+import { getPlayerCopy } from "./i18n.js";
 
 export interface BranchCutGameProps {
   bundle: StoryBundle;
@@ -17,6 +22,10 @@ export interface BranchCutGameProps {
   resolveAssetUrl?: AssetUrlResolver;
   /** Disable the typewriter (tests). */
   instantText?: boolean;
+  locale?: string;
+  onLocaleChange?: (locale: string) => void;
+  /** Persist chosen language in localStorage (set false in editor preview). */
+  persistLocale?: boolean;
 }
 
 type Launch =
@@ -51,13 +60,65 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
   bundle,
   storage,
   resolveAssetUrl = identityUrl,
-  instantText = false
+  instantText = false,
+  locale,
+  onLocaleChange,
+  persistLocale = true
 }) => {
   const projectId = bundle.project.id;
+  const availableLocales = useMemo(() => getAvailableLocales(bundle), [bundle]);
+  const defaultLocale = getDefaultLocale(bundle);
+  const [internalLocale, setInternalLocale] = useState<string>(() => {
+    if (persistLocale) {
+      try {
+        const saved = window.localStorage?.getItem(`bc_locale_${projectId}`);
+        if (saved && availableLocales.includes(saved)) return saved;
+      } catch {
+        // ignore storage access errors
+      }
+    }
+    return defaultLocale;
+  });
+  useEffect(() => {
+    if (!persistLocale) {
+      setInternalLocale(defaultLocale);
+    } else if (!availableLocales.includes(internalLocale)) {
+      setInternalLocale(defaultLocale);
+    }
+  }, [persistLocale, availableLocales, internalLocale, defaultLocale]);
+  const activeLocale =
+    locale && availableLocales.includes(locale) ? locale : internalLocale;
+  const handleLocaleChange = (nextLocale: string) => {
+    if (!availableLocales.includes(nextLocale)) return;
+    setInternalLocale(nextLocale);
+    if (persistLocale) {
+      try {
+        window.localStorage?.setItem(`bc_locale_${projectId}`, nextLocale);
+      } catch {
+        // ignore storage access errors
+      }
+    }
+    onLocaleChange?.(nextLocale);
+  };
+  const localizedBundle = useMemo(
+    () => resolveLocalizedBundle(bundle, activeLocale),
+    [bundle, activeLocale]
+  );
+  const copy = getPlayerCopy(activeLocale);
   const [launch, setLaunch] = useState<Launch | null>(null);
   const [session, setSession] = useState(0);
   const [extraOpen, setExtraOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [, setResetCount] = useState(0);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSettingsOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [settingsOpen]);
 
   if (launch) {
     return (
@@ -67,6 +128,8 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
         storage={launch.kind === "replay" ? launch.storage : storage}
         resolveAssetUrl={resolveAssetUrl}
         instantText={instantText}
+        locale={activeLocale}
+        onLocaleChange={handleLocaleChange}
         resumeRun={launch.kind === "continue" ? launch.run : undefined}
         initialNodeId={launch.kind === "jump" || launch.kind === "replay" ? launch.nodeId : undefined}
         onClose={() => setLaunch(null)}
@@ -80,6 +143,7 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
   const canContinue = savedRun !== null && resumeFromRun(bundle, meta, savedRun) !== null;
   const extraUnlocked = Boolean(meta?.unlockedFlowchart);
   const showExtra = bundle.project.titleScreen?.showExtra ?? true;
+  const showSettings = bundle.project.titleScreen?.showSettings ?? availableLocales.length > 1;
   const imageId = bundle.project.titleScreen?.image;
   const imagePath = imageId ? getImageAssetPath(bundle.project.assets.cutscenes[imageId]) : null;
 
@@ -89,11 +153,12 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
       next.kind !== "continue" &&
       next.kind !== "replay" &&
       canContinue &&
-      !window.confirm("이어하기 기록이 있습니다. 새로 시작하면 이어하기 위치가 사라집니다. 계속할까요?")
+      !window.confirm(copy.confirmNewRunOverContinue)
     ) {
       return;
     }
     setExtraOpen(false);
+    setSettingsOpen(false);
     setSession((k) => k + 1);
     setLaunch(next);
   };
@@ -107,9 +172,9 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
         <div className="bc-title-shade" />
         {/* With title art the logo is in the picture; the name stays for screen readers. */}
         <h1 className={imagePath ? "bc-title-name bc-sr-only" : "bc-title-name"}>
-          {bundle.project.title}
+          {localizedBundle.project.title}
         </h1>
-        <nav className="bc-title-menu" aria-label="타이틀 메뉴">
+        <nav className="bc-title-menu" aria-label={copy.titleMenuAria}>
           <button type="button" className="bc-title-item" onClick={() => start({ kind: "new" })}>
             New Game
           </button>
@@ -130,7 +195,16 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
             >
               {!extraUnlocked && <Lock size={14} aria-hidden="true" />}
               Extra
-              {!extraUnlocked && <span className="bc-title-item-hint">첫 엔딩 후 해금</span>}
+              {!extraUnlocked && <span className="bc-title-item-hint">{copy.unlockAfterFirstEnding}</span>}
+            </button>
+          )}
+          {showSettings && (
+            <button
+              type="button"
+              className="bc-title-item"
+              onClick={() => setSettingsOpen(true)}
+            >
+              Settings
             </button>
           )}
         </nav>
@@ -139,20 +213,20 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
             type="button"
             className="bc-title-reset"
             onClick={() => {
-              if (window.confirm("엔딩, 분기 지도, 이어하기 기록을 모두 지울까요? 되돌릴 수 없습니다.")) {
+              if (window.confirm(copy.confirmResetAll)) {
                 storage.clearAll(projectId);
                 setResetCount((n) => n + 1);
               }
             }}
           >
-            <RotateCcw size={12} aria-hidden="true" /> 기록 초기화
+            <RotateCcw size={12} aria-hidden="true" /> {copy.resetRecords}
           </button>
         )}
       </div>
 
       {showExtra && extraOpen && meta && (
         <FlowchartModal
-          bundle={bundle}
+          bundle={localizedBundle}
           meta={meta}
           currentNodeId=""
           onJumpToNode={(nodeId) => {
@@ -165,6 +239,59 @@ export const BranchCutGame: React.FC<BranchCutGameProps> = ({
           }}
           onClose={() => setExtraOpen(false)}
         />
+      )}
+
+      {showSettings && settingsOpen && (
+        <div
+          className="bc-settings-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={copy.settingsTitle}
+          onClick={() => setSettingsOpen(false)}
+        >
+          <div className="bc-settings-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="bc-settings-header">
+              <h2 className="bc-settings-title">{copy.settingsTitle}</h2>
+              <button
+                type="button"
+                className="bc-icon-btn"
+                onClick={() => setSettingsOpen(false)}
+                aria-label={copy.closeAria}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="bc-settings-body">
+              <label className="bc-settings-row">
+                <span className="bc-settings-label">
+                  <Globe size={16} aria-hidden="true" />
+                  <span>{copy.settingsLanguageLabel}</span>
+                </span>
+                <select
+                  className="bc-settings-select"
+                  aria-label={copy.languageAria}
+                  value={activeLocale}
+                  onChange={(e) => handleLocaleChange(e.target.value)}
+                >
+                  {availableLocales.map((code) => (
+                    <option key={code} value={code}>
+                      {getLocaleDisplayName(code)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="bc-settings-footer">
+              <button
+                type="button"
+                className="bc-btn bc-btn-secondary"
+                onClick={() => setSettingsOpen(false)}
+              >
+                {copy.settingsClose}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -29,7 +29,8 @@ export function migrateBundle(raw: unknown): StoryBundle {
       ...parsed.graph,
       schemaVersion: SCHEMA_VERSION
     },
-    scenes: normalizedScenes
+    scenes: normalizedScenes,
+    ...(parsed.locales ? { locales: parsed.locales } : {})
   });
 }
 

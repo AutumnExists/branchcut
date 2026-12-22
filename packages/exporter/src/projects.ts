@@ -1,8 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  isValidLocaleCode,
   migrateBundle,
   serializeDeterministicJson,
+  sortLocaleTable,
+  type LocaleTable,
   type StoryBundle
 } from "@branchcut/core";
 import type { WorkspaceProjectSummary } from "./types.js";
@@ -134,6 +137,19 @@ export function loadProjectFromDir(projectDir: string): {
     }
   }
 
+  const locales: Record<string, Record<string, string>> = {};
+  const localesDir = path.join(projectDir, "locales");
+  if (fs.existsSync(localesDir)) {
+    for (const file of fs.readdirSync(localesDir).sort()) {
+      if (!file.endsWith(".json")) continue;
+      const code = file.slice(0, -".json".length);
+      if (!isValidLocaleCode(code)) continue;
+      locales[code] = JSON.parse(
+        fs.readFileSync(path.join(localesDir, file), "utf8")
+      ) as Record<string, string>;
+    }
+  }
+
   const assetSizes: Record<string, number> = {};
   const assetsDir = path.join(projectDir, "assets");
   for (const rel of walkFilesRelative(assetsDir, "assets")) {
@@ -142,7 +158,12 @@ export function loadProjectFromDir(projectDir: string): {
   }
 
   return {
-    bundle: migrateBundle({ project, graph, scenes }),
+    bundle: migrateBundle({
+      project,
+      graph,
+      scenes,
+      ...(Object.keys(locales).length > 0 ? { locales } : {})
+    }),
     assetSizes
   };
 }
@@ -178,6 +199,37 @@ export function saveProjectToDir(projectDir: string, bundle: StoryBundle): void 
   for (const existing of fs.readdirSync(scenesDir)) {
     if (existing.endsWith(".json") && !writtenSceneFiles.has(existing)) {
       fs.unlinkSync(path.join(scenesDir, existing));
+    }
+  }
+
+  const localesDir = path.join(projectDir, "locales");
+  const localeEntries = Object.entries(bundle.locales ?? {});
+  if (localeEntries.length > 0) {
+    fs.mkdirSync(localesDir, { recursive: true });
+    const writtenLocaleFiles = new Set<string>();
+    for (const [locale, table] of localeEntries) {
+      if (!isValidLocaleCode(locale)) {
+        throw new Error(`Invalid locale code '${locale}'.`);
+      }
+      const fileName = `${locale}.json`;
+      const safePath = resolveSafeChildPath(localesDir, fileName);
+      const sortedTable: LocaleTable = sortLocaleTable(table);
+      fs.writeFileSync(safePath, serializeDeterministicJson(sortedTable), "utf8");
+      writtenLocaleFiles.add(fileName);
+    }
+    for (const existing of fs.readdirSync(localesDir)) {
+      if (existing.endsWith(".json") && !writtenLocaleFiles.has(existing)) {
+        fs.unlinkSync(path.join(localesDir, existing));
+      }
+    }
+  } else if (fs.existsSync(localesDir)) {
+    for (const existing of fs.readdirSync(localesDir)) {
+      if (existing.endsWith(".json")) {
+        fs.unlinkSync(path.join(localesDir, existing));
+      }
+    }
+    if (fs.readdirSync(localesDir).length === 0) {
+      fs.rmdirSync(localesDir);
     }
   }
 }

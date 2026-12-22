@@ -297,4 +297,23 @@ describe("@branchcut/player integration (demo-escape v0.2)", () => {
     expect(badge).toHaveTextContent("미나 (V.O.)");
     expect(badge.style.backgroundColor).toBe("rgb(167, 139, 250)");
   });
+
+  it("renders English UI chrome when project.locale starts with 'en'", () => {
+    const bundle = loadDemoBundle();
+    bundle.project.locale = "en-US";
+
+    render(
+      <BranchCutPlayer
+        bundle={bundle}
+        storage={new MemoryStorageAdapter()}
+        instantText={true}
+        showDebugHud={true}
+      />
+    );
+
+    expect(screen.getByRole("button", { name: /Branch Map/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Restart/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Debug HUD/i })).toBeInTheDocument();
+    expect(screen.getByLabelText("Current Node Info")).toBeInTheDocument();
+  });
 });

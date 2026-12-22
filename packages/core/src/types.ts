@@ -132,6 +132,7 @@ export const ProjectConfigSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
   locale: z.string().default("ko-KR"),
+  defaultLocale: z.string().min(1).optional(),
   rewind: z.object({
     allowGameOverRetry: z.boolean().default(true),
     unlockFlowchartOnFirstEnding: z.boolean().default(true)
@@ -149,7 +150,8 @@ export const ProjectConfigSchema = z.object({
   /** Title screen. `image` is a cutscene (CG) asset id drawn full-stage behind the menu. */
   titleScreen: z.object({
     image: z.string().min(1).optional(),
-    showExtra: z.boolean().optional()
+    showExtra: z.boolean().optional(),
+    showSettings: z.boolean().optional()
   }).optional()
 });
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
@@ -298,6 +300,7 @@ export const PanelItemSchema = z.object({
 export type PanelItem = z.infer<typeof PanelItemSchema>;
 
 export const VnBeatSchema = z.object({
+  id: z.string().min(1).optional(),
   type: z.literal("vn"),
   bg: z.string().min(1).nullable().optional(),
   bgm: z.string().min(1).nullable().optional(),
@@ -312,6 +315,7 @@ export const VnBeatSchema = z.object({
 export type VnBeat = z.infer<typeof VnBeatSchema>;
 
 export const CutsceneFullscreenBeatSchema = z.object({
+  id: z.string().min(1).optional(),
   type: z.literal("cutscene"),
   mode: z.literal("fullscreen_cg"),
   image: z.string().min(1),
@@ -322,6 +326,7 @@ export const CutsceneFullscreenBeatSchema = z.object({
 export type CutsceneFullscreenBeat = z.infer<typeof CutsceneFullscreenBeatSchema>;
 
 export const CutscenePanelSequenceBeatSchema = z.object({
+  id: z.string().min(1).optional(),
   type: z.literal("cutscene"),
   mode: z.literal("panel_sequence"),
   transition: TransitionTypeSchema.default("fade"),
@@ -331,6 +336,7 @@ export const CutscenePanelSequenceBeatSchema = z.object({
 export type CutscenePanelSequenceBeat = z.infer<typeof CutscenePanelSequenceBeatSchema>;
 
 export const AudioBeatSchema = z.object({
+  id: z.string().min(1).optional(),
   type: z.literal("audio"),
   bgm: z.string().min(1).nullable().optional(),
   sfx: z.string().min(1).optional(),
@@ -339,6 +345,7 @@ export const AudioBeatSchema = z.object({
 export type AudioBeat = z.infer<typeof AudioBeatSchema>;
 
 export const WaitBeatSchema = z.object({
+  id: z.string().min(1).optional(),
   type: z.literal("wait"),
   durationMs: z.number().nonnegative()
 });
@@ -360,10 +367,17 @@ export const SceneFileSchema = z.object({
 });
 export type SceneFile = z.infer<typeof SceneFileSchema>;
 
+export const LocaleTableSchema = z.record(z.string(), z.string());
+export type LocaleTable = z.infer<typeof LocaleTableSchema>;
+
+export const LocaleTablesSchema = z.record(z.string(), LocaleTableSchema);
+export type LocaleTables = z.infer<typeof LocaleTablesSchema>;
+
 export const StoryBundleSchema = z.object({
   project: ProjectConfigSchema,
   graph: StoryGraphSchema,
-  scenes: z.record(z.string(), SceneFileSchema)
+  scenes: z.record(z.string(), SceneFileSchema),
+  locales: LocaleTablesSchema.optional()
 });
 export type StoryBundle = z.infer<typeof StoryBundleSchema>;
 

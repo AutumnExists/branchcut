@@ -2,8 +2,10 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import {
   getAudioAssetSources,
   getImageAssetPath,
+  isValidLocaleCode,
   migrateBundle,
   serializeDeterministicJson,
+  sortLocaleTable,
   type StoryBundle
 } from "@branchcut/core";
 
@@ -95,6 +97,21 @@ export async function openProjectFolder(): Promise<{
     // scenes folder may be empty on brand new projects
   }
 
+  const locales: Record<string, Record<string, string>> = {};
+  try {
+    const localesDir = await dirHandle.getDirectoryHandle("locales");
+    for await (const entry of localesDir.values()) {
+      if (entry.kind === "file" && entry.name.endsWith(".json")) {
+        const code = entry.name.slice(0, -".json".length);
+        if (!isValidLocaleCode(code)) continue;
+        const f = await (entry as FileHandleLike).getFile();
+        locales[code] = JSON.parse(await f.text()) as Record<string, string>;
+      }
+    }
+  } catch {
+    // optional locales dir
+  }
+
   const assetUrlMap: Record<string, string> = {};
   const assetBlobMap: Record<string, Blob> = {};
   const assetSizeMap: Record<string, number> = {};
@@ -106,7 +123,12 @@ export async function openProjectFolder(): Promise<{
   }
 
   return {
-    bundle: migrateBundle({ project, graph, scenes }),
+    bundle: migrateBundle({
+      project,
+      graph,
+      scenes,
+      ...(Object.keys(locales).length > 0 ? { locales } : {})
+    }),
     assetUrlMap,
     assetBlobMap,
     assetSizeMap,
@@ -170,6 +192,18 @@ export async function saveProjectFolder(
       : sceneRef;
     await writeTextFile(scenesDir, name, serializeDeterministicJson(scene));
   }
+
+  if (bundle.locales && Object.keys(bundle.locales).length > 0) {
+    const localesDir = await dirHandle.getDirectoryHandle("locales", { create: true });
+    for (const [locale, table] of Object.entries(bundle.locales)) {
+      if (!isValidLocaleCode(locale)) continue;
+      await writeTextFile(
+        localesDir,
+        `${locale}.json`,
+        serializeDeterministicJson(sortLocaleTable(table))
+      );
+    }
+  }
 }
 
 export function exportPortableBundle(bundle: StoryBundle): void {
@@ -230,6 +264,15 @@ export async function exportZipPackage(
   for (const [sceneRef, scene] of Object.entries(bundle.scenes)) {
     const cleanRef = sceneRef.replace(/^\/+/, "");
     files[cleanRef] = strToU8(serializeDeterministicJson(scene));
+  }
+
+  if (bundle.locales && Object.keys(bundle.locales).length > 0) {
+    for (const [locale, table] of Object.entries(bundle.locales)) {
+      if (!isValidLocaleCode(locale)) continue;
+      files[`locales/${locale}.json`] = strToU8(
+        serializeDeterministicJson(sortLocaleTable(table))
+      );
+    }
   }
 
   const assetPaths = collectReferencedAssetPaths(bundle);
@@ -307,6 +350,7 @@ export async function importZipPackage(file: File): Promise<{
   const project = JSON.parse(strFromU8(projectBytes));
   const graph = JSON.parse(strFromU8(graphBytes));
   const scenes: Record<string, unknown> = {};
+  const locales: Record<string, Record<string, string>> = {};
   const assetUrlMap: Record<string, string> = {};
   const assetBlobMap: Record<string, Blob> = {};
   const assetSizeMap: Record<string, number> = {};
@@ -317,6 +361,11 @@ export async function importZipPackage(file: File): Promise<{
     const bytes = extracted[fullKey]!;
     if (rel.startsWith("scenes/") && rel.endsWith(".json")) {
       scenes[rel] = JSON.parse(strFromU8(bytes));
+    } else if (rel.startsWith("locales/") && rel.endsWith(".json")) {
+      const code = rel.slice("locales/".length, -".json".length);
+      if (isValidLocaleCode(code)) {
+        locales[code] = JSON.parse(strFromU8(bytes)) as Record<string, string>;
+      }
     } else if (rel.startsWith("assets/")) {
       const copy = new Uint8Array(bytes.byteLength);
       copy.set(bytes);
@@ -328,7 +377,12 @@ export async function importZipPackage(file: File): Promise<{
   }
 
   return {
-    bundle: migrateBundle({ project, graph, scenes }),
+    bundle: migrateBundle({
+      project,
+      graph,
+      scenes,
+      ...(Object.keys(locales).length > 0 ? { locales } : {})
+    }),
     assetUrlMap,
     assetBlobMap,
     assetSizeMap

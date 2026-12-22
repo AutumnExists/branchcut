@@ -3,11 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { unzipSync } from "fflate";
-import { validateBundle } from "@branchcut/core";
+import { addLocaleToBundle, removeLocaleFromBundle, validateBundle } from "@branchcut/core";
 import {
   createNewProjectInWorkspace,
   exportProject,
   listWorkspaceProjects,
+  loadProjectFromDir,
   saveAssetFileToProjectDir,
   saveProjectToDir,
   deleteProjectInWorkspace,
@@ -150,6 +151,89 @@ describe("@branchcut/exporter", () => {
       expect(() => deleteProjectInWorkspace(projectsRoot, "../keep-me")).toThrow(/Invalid project id/);
       expect(() => deleteProjectInWorkspace(projectsRoot, "")).toThrow(/Invalid project id/);
       expect(fs.existsSync(path.join(projectsRoot, "keep-me", "project.json"))).toBe(true);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it("persists locales/*.json round-trip, deletes removed locales on disk, and embeds pruned locales in web export", () => {
+    const tmp = makeTempWorkspace();
+    try {
+      const projectsRoot = path.join(tmp, "projects");
+      const exportsRoot = path.join(tmp, "exports");
+      const created = createNewProjectInWorkspace(projectsRoot, "i18n-game", "야간 탈출");
+
+      const updated = structuredClone(created.bundle);
+      updated.project.assets.characters = {
+        used_hero: { name: "주인공", expressions: { default: "assets/char/hero.svg" } },
+        unused_npc: { name: "미사용", expressions: { default: "assets/char/npc.svg" } }
+      };
+      updated.graph.nodes.push({
+        id: "end_01",
+        type: "ending",
+        title: "엔딩",
+        chapterId: "ch_01",
+        endingType: "ending",
+        endingCode: "END_01",
+        sceneRef: "scenes/end_01.json"
+      });
+      updated.graph.nodes[0] = { ...updated.graph.nodes[0]!, nextNodeId: "end_01" };
+      updated.scenes["scenes/scene_01.json"]!.beats = [
+        {
+          type: "vn",
+          speaker: "주인공",
+          speakerCharacterId: "used_hero",
+          characters: [{ id: "used_hero", expression: "default", slot: "center" }],
+          text: "안녕!"
+        }
+      ];
+      updated.scenes["scenes/end_01.json"] = {
+        schemaVersion: "0.2.0",
+        id: "end_01",
+        beats: [{ type: "vn", speaker: null, text: "끝!" }]
+      };
+      updated.scenes["scenes/orphan_01.json"] = {
+        schemaVersion: "0.2.0",
+        id: "orphan_01",
+        beats: [{ type: "vn", speaker: null, text: "고아 씬" }]
+      };
+
+      const withEn = addLocaleToBundle(updated, "en-US", {
+        "project.title": "Night Escape",
+        "character.used_hero.name": "Hero",
+        "character.unused_npc.name": "Unused NPC",
+        "scene.scene_01.b0.text": "Hello!",
+        "scene.orphan_01.b0.text": "Orphan line"
+      });
+      withEn.project.defaultLocale = "en-US";
+      saveProjectToDir(created.dirPath, withEn);
+
+      const enFile = path.join(created.dirPath, "locales", "en-US.json");
+      expect(fs.existsSync(enFile)).toBe(true);
+
+      const loaded = loadProjectFromDir(created.dirPath);
+      expect(loaded.bundle.locales?.["en-US"]?.["project.title"]).toBe("Night Escape");
+
+      const outDir = path.join(exportsRoot, "i18n-game", "web");
+      exportProject({
+        target: "web",
+        projectDir: created.dirPath,
+        outputDir: outDir
+      });
+      const indexHtml = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+      expect(indexHtml).toContain('<html lang="en">');
+      expect(indexHtml).toContain("<title>Night Escape</title>");
+      const storyScript = fs.readFileSync(path.join(outDir, "story-data.js"), "utf8");
+      expect(storyScript).toContain('"locales":{"en-US":');
+      expect(storyScript).toContain('"project.title":"Night Escape"');
+      expect(storyScript).toContain('"character.used_hero.name":"Hero"');
+      expect(storyScript).not.toContain("unused_npc");
+      expect(storyScript).not.toContain("orphan_01");
+
+      // Removing locale deletes locales/en-US.json and empty locales/ dir
+      const stripped = removeLocaleFromBundle(loaded.bundle, "en-US");
+      saveProjectToDir(created.dirPath, stripped);
+      expect(fs.existsSync(enFile)).toBe(false);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

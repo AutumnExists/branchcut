@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://branchcut.dev/schemas/v0.2/locale.schema.json",
+  "title": "BranchCut Locale Text Table (v0.2)",
+  "description": "Flat key-value translation table (locales/<locale>.json) keyed by stable text IDs.",
+  "type": "object",
+  "additionalProperties": { "type": "string" }
+}

@@ -348,6 +348,7 @@ export function renameAssetId(
     };
 
     const nextBundle: StoryBundle = {
+      ...bundle,
       project: {
         ...bundle.project,
         assets: {
@@ -405,6 +406,7 @@ export function renameAssetId(
     return {
       renamed: true,
       bundle: {
+        ...bundle,
         project: { ...bundle.project, assets: { ...assets, backgrounds: nextBgs } },
         graph: {
           ...bundle.graph,
@@ -438,6 +440,7 @@ export function renameAssetId(
     return {
       renamed: true,
       bundle: {
+        ...bundle,
         project: {
           ...bundle.project,
           ...(titleScreen ? { titleScreen } : {}),
@@ -476,6 +479,7 @@ export function renameAssetId(
     return {
       renamed: true,
       bundle: {
+        ...bundle,
         project: { ...bundle.project, assets: { ...assets, audio: nextAudio } },
         graph: {
           ...bundle.graph,
@@ -519,9 +523,26 @@ export function renameAssetId(
   const nextChars = { ...assets.characters };
   nextChars[newId] = nextChars[target.id]!;
   delete nextChars[target.id];
+  const oldCharNameKey = `character.${target.id}.name`;
+  const newCharNameKey = `character.${newId}.name`;
+  let nextLocales = bundle.locales;
+  if (bundle.locales) {
+    nextLocales = {};
+    for (const [loc, table] of Object.entries(bundle.locales)) {
+      if (oldCharNameKey in table) {
+        const updatedTable = { ...table };
+        updatedTable[newCharNameKey] = updatedTable[oldCharNameKey]!;
+        delete updatedTable[oldCharNameKey];
+        nextLocales[loc] = updatedTable;
+      } else {
+        nextLocales[loc] = table;
+      }
+    }
+  }
   return {
     renamed: true,
     bundle: {
+      ...bundle,
       project: { ...bundle.project, assets: { ...assets, characters: nextChars } },
       graph: {
         ...bundle.graph,
@@ -548,7 +569,8 @@ export function renameAssetId(
             c.id === target.id ? { ...c, id: newId } : c
           )
         };
-      })
+      }),
+      ...(nextLocales !== undefined ? { locales: nextLocales } : {})
     }
   };
 }
@@ -579,6 +601,7 @@ export function removeAssetSafe(
         : remainingKeys[0]) ?? "default";
 
     return {
+      ...bundle,
       project: {
         ...bundle.project,
         assets: {
@@ -627,6 +650,7 @@ export function removeAssetSafe(
     const nextBgs = { ...assets.backgrounds };
     delete nextBgs[target.id];
     return {
+      ...bundle,
       project: { ...bundle.project, assets: { ...assets, backgrounds: nextBgs } },
       graph: {
         ...bundle.graph,
@@ -652,6 +676,7 @@ export function removeAssetSafe(
     const nextAudio = { ...assets.audio };
     delete nextAudio[target.id];
     return {
+      ...bundle,
       project: { ...bundle.project, assets: { ...assets, audio: nextAudio } },
       graph: {
         ...bundle.graph,
@@ -688,7 +713,22 @@ export function removeAssetSafe(
   if (target.kind === "character") {
     const nextChars = { ...assets.characters };
     delete nextChars[target.id];
+    const deadCharNameKey = `character.${target.id}.name`;
+    let nextLocales = bundle.locales;
+    if (bundle.locales) {
+      nextLocales = {};
+      for (const [loc, table] of Object.entries(bundle.locales)) {
+        if (deadCharNameKey in table) {
+          const updatedTable = { ...table };
+          delete updatedTable[deadCharNameKey];
+          nextLocales[loc] = updatedTable;
+        } else {
+          nextLocales[loc] = table;
+        }
+      }
+    }
     return {
+      ...bundle,
       project: { ...bundle.project, assets: { ...assets, characters: nextChars } },
       graph: {
         ...bundle.graph,
@@ -711,7 +751,8 @@ export function removeAssetSafe(
             beat.speakerCharacterId === target.id ? undefined : beat.speakerCharacterId,
           characters: beat.characters?.filter((c) => c.id !== target.id)
         };
-      })
+      }),
+      ...(nextLocales !== undefined ? { locales: nextLocales } : {})
     };
   }
 
@@ -720,6 +761,7 @@ export function removeAssetSafe(
   delete nextCgs[target.id];
   const fallbackCg = Object.keys(nextCgs)[0];
   return {
+    ...bundle,
     project: { ...bundle.project, assets: { ...assets, cutscenes: nextCgs } },
     graph: bundle.graph,
     scenes: mapScenes(bundle.scenes, (beat) => {
@@ -1012,9 +1054,31 @@ export function pruneBundleForExport(bundle: StoryBundle): {
   }
 
   const scenes: Record<string, SceneFile> = {};
+  const usedSceneIds = new Set<string>();
   for (const ref of [...report.usedSceneRefs].sort()) {
     if (bundle.scenes[ref]) {
       scenes[ref] = bundle.scenes[ref]!;
+      usedSceneIds.add(bundle.scenes[ref]!.id);
+    }
+  }
+
+  let prunedLocales: StoryBundle["locales"] | undefined;
+  if (bundle.locales && Object.keys(bundle.locales).length > 0) {
+    prunedLocales = {};
+    for (const locale of Object.keys(bundle.locales).sort()) {
+      const table = bundle.locales[locale]!;
+      const prunedTable: Record<string, string> = {};
+      for (const key of Object.keys(table).sort()) {
+        if (key.startsWith("scene.")) {
+          const sceneId = key.slice("scene.".length).split(".")[0];
+          if (sceneId && !usedSceneIds.has(sceneId)) continue;
+        } else if (key.startsWith("character.")) {
+          const charId = key.slice("character.".length).split(".")[0];
+          if (charId && !report.usedCharacterIds.has(charId)) continue;
+        }
+        prunedTable[key] = table[key]!;
+      }
+      prunedLocales[locale] = prunedTable;
     }
   }
 
@@ -1030,7 +1094,8 @@ export function pruneBundleForExport(bundle: StoryBundle): {
         }
       },
       graph: bundle.graph,
-      scenes
+      scenes,
+      ...(prunedLocales ? { locales: prunedLocales } : {})
     },
     report
   };

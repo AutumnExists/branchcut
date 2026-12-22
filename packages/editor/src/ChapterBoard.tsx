@@ -19,9 +19,9 @@ function ChapterCard({ data }: NodeProps<Node<BoardData>>) {
 
 const nodeTypes: NodeTypes = { chapter: ChapterCard };
 
-export function ChapterBoard({ bundle, onUpdate, onOpen, onSelectNode }: { bundle: StoryBundle; onUpdate: (fn: (prev: StoryBundle) => StoryBundle) => void; onOpen: (id: string) => void; onSelectNode: (chapterId: string, nodeId: string) => void }) {
+export function ChapterBoard({ bundle, english: englishProp, onUpdate, onOpen, onSelectNode }: { bundle: StoryBundle; english?: boolean; onUpdate: (fn: (prev: StoryBundle) => StoryBundle) => void; onOpen: (id: string) => void; onSelectNode: (chapterId: string, nodeId: string) => void }) {
   const flowRef = React.useRef<ReactFlowInstance<Node<BoardData>, Edge> | null>(null);
-  const english = bundle.project.locale.toLowerCase().startsWith("en");
+  const english = englishProp ?? bundle.project.locale.toLowerCase().startsWith("en");
   const [selected, setSelected] = React.useState<{ type: "chapter" | "manual" | "auto"; id: string } | null>(null);
   const chapters = bundle.graph.chapters ?? [];
   const connections = useMemo(() => deriveChapterConnections(bundle), [bundle]);

@@ -64,6 +64,7 @@ export interface AssetLibraryOpenRequest {
 
 export interface AssetLibraryModalProps {
   bundle: StoryBundle;
+  english?: boolean;
   initialTab: AssetLibraryTab;
   focusCharacterId?: string;
   resolveAssetUrl: (relPath: string) => string;
@@ -102,6 +103,7 @@ function getFileExt(filename: string, fallback: string): string {
 
 export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   bundle,
+  english: englishProp,
   initialTab,
   focusCharacterId,
   resolveAssetUrl,
@@ -116,7 +118,7 @@ export const AssetLibraryModal: React.FC<AssetLibraryModalProps> = ({
   embedded = false
 }) => {
   const [tab, setTab] = useState<AssetLibraryTab>(initialTab);
-  const english = bundle.project.locale.toLowerCase().startsWith("en");
+  const english = englishProp ?? bundle.project.locale.toLowerCase().startsWith("en");
   const [search, setSearch] = useState("");
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [bgTagFilter, setBgTagFilter] = useState("ALL");
